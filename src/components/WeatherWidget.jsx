@@ -59,6 +59,8 @@ function writeCache(id, data) {
   }
 }
 
+// Compact masthead "ear": city dropdown, large mono temperature, condition, wind.
+// The select itself carries the city name, so no duplicate city title is rendered.
 export default function WeatherWidget() {
   const [cityId, setCityId] = useState('tehran')
   const [geoCity, setGeoCity] = useState(null)
@@ -123,8 +125,7 @@ export default function WeatherWidget() {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-semibold">{city ? city.name : '…'}</span>
+      <div className="flex items-center justify-between gap-2">
         <label className="sr-only" htmlFor="weather-city">
           Choose city
         </label>
@@ -132,7 +133,7 @@ export default function WeatherWidget() {
           id="weather-city"
           value={cityId}
           onChange={pickCity}
-          className="border border-rule bg-paper px-1.5 py-1 font-sans text-xs text-ink"
+          className="border border-rule bg-paper px-1.5 py-0.5 font-sans text-[11px] text-ink"
         >
           {CITIES.map((c) => (
             <option key={c.id} value={c.id}>
@@ -143,24 +144,25 @@ export default function WeatherWidget() {
         </select>
       </div>
 
-      <div className="mt-4 font-mono">
-        {status === 'loading' && <span className="text-sm text-muted">Loading weather…</span>}
-        {status === 'error' && <span className="text-sm text-muted">Weather unavailable.</span>}
+      <div className="mt-2 font-mono">
+        {status === 'loading' && <span className="text-xs text-muted">Loading weather…</span>}
+        {status === 'error' && <span className="text-xs text-muted">Weather unavailable.</span>}
         {status === 'ready' && current && (
           <>
-            <span className="text-4xl font-medium tracking-tight">
-              {Math.round(current.temperature)}°
-            </span>
-            <span className="ml-2 text-xs text-muted">{WMO[current.weathercode] ?? '—'}</span>
+            <div className="flex items-end gap-2">
+              <span className="text-[40px] font-medium leading-none tracking-tight">
+                {Math.round(current.temperature)}°
+              </span>
+              <span className="pb-0.5 text-[11px] leading-tight text-muted">
+                {WMO[current.weathercode] ?? '—'}
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-muted">
+              Wind {Math.round(current.windspeed)} km/h
+            </p>
           </>
         )}
       </div>
-
-      {status === 'ready' && current && (
-        <p className="mt-2 font-mono text-[11px] text-muted">
-          Wind {Math.round(current.windspeed)} km/h
-        </p>
-      )}
     </div>
   )
 }

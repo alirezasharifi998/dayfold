@@ -1,16 +1,9 @@
 import Masthead from './components/Masthead.jsx'
-import DailyOverview from './components/DailyOverview.jsx'
+import FrontPage from './components/FrontPage.jsx'
+import DevDesk from './components/DevDesk.jsx'
+import CultureBand from './components/CultureBand.jsx'
+import Footer from './components/Footer.jsx'
 import useDayfoldData from './hooks/useDayfoldData.js'
-
-const SECTIONS = [
-  { id: 'featured', label: 'Featured' },
-  { id: 'ai-tech', label: 'AI & Tech' },
-  { id: 'open-source', label: 'Open Source' },
-  { id: 'discoveries', label: 'Discoveries' },
-  { id: 'telegram', label: 'Telegram' },
-  { id: 'iran-news', label: 'Iran News' },
-  { id: 'culture', label: 'Culture' },
-]
 
 export default function App() {
   const { status, data, error } = useDayfoldData()
@@ -33,37 +26,27 @@ export default function App() {
     )
   }
 
-  const stale = Object.values(data?.categories ?? {}).some((c) => c?.stale === true)
+  const categories = data.categories ?? {}
+  const anyStale = Object.values(categories).some((c) => c?.stale === true)
 
   return (
     <div className="min-h-screen bg-paper text-ink">
-      <div className="mx-auto max-w-6xl border-x border-rule">
-        <Masthead meta={data.meta} />
+      <div className="mx-auto max-w-[1440px] border-x border-rule px-3 md:px-4">
+        <Masthead meta={data.meta} quote={categories.quote} />
 
-        {stale && (
-          <p className="border-b border-rule bg-surface px-4 py-2 text-xs text-accent md:px-8">
+        {anyStale && (
+          <p className="border-b border-rule py-1.5 text-[11px] text-accent">
             Some sections could not be refreshed — showing the latest available data.
           </p>
         )}
 
-        <DailyOverview quote={data.categories?.quote} hafez={data.categories?.hafez} />
-
         <main>
-          {SECTIONS.map(({ id, label }) => (
-            <section
-              key={id}
-              id={id}
-              className="scroll-mt-6 border-b border-rule px-4 py-12 md:px-8"
-            >
-              <h2 className="text-xs font-semibold uppercase tracking-widest text-muted">
-                {label}
-              </h2>
-              <p className="mt-3 max-w-xl font-serif italic text-muted">
-                This section arrives with Phase&nbsp;2 of the frontend build-out.
-              </p>
-            </section>
-          ))}
+          <FrontPage data={data} />
+          <DevDesk categories={categories} />
+          <CultureBand categories={categories} />
         </main>
+
+        <Footer meta={data.meta} categories={categories} />
       </div>
     </div>
   )
