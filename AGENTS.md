@@ -148,11 +148,3 @@ Always handle missing image, empty items, or stale: true gracefully without cras
 
 6. Vite Configuration Requirement
    vite.config.js MUST include base: '/dayfold/' for GitHub Pages compatibility.
-
-### ۲. فایل `scripts/requirements.txt`
-
-```text
-requests>=2.31.0
-feedparser>=6.0.11
-beautifulsoup4>=4.12.3
-```
