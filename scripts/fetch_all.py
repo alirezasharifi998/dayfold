@@ -11,6 +11,11 @@ from bs4 import BeautifulSoup
 LIVE_JSON_URL = "https://alirezasharifi998.github.io/dayfold/data/dayfold.json"
 OUTPUT_PATH = Path("public/data/dayfold.json")
 
+WIKIMEDIA_HEADERS = {
+    "User-Agent": "DAYFOLD/1.0 (https://github.com/alirezasharifi998/dayfold; contact@dayfold.local) requests/2.31",
+    "Accept": "application/json",
+}
+
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -267,41 +272,6 @@ def fetch_hafez() -> dict:
 
 
 def fetch_quote(day_of_year: int) -> dict:
-    try:
-        r = requests.get(
-            "https://fa.wikiquote.org/w/api.php",
-            params={
-                "action": "parse",
-                "page": "ویکی‌گفتاورد:گفتاوردهای_برگزیده",
-                "prop": "text",
-                "format": "json",
-            },
-            headers=HEADERS,
-            timeout=TIMEOUT,
-        )
-        r.raise_for_status()
-        html = r.json()["parse"]["text"]["*"]
-        soup = BeautifulSoup(html, "html.parser")
-        candidates = [
-            li.get_text(" ", strip=True)
-            for li in soup.select("li")
-            if 35 < len(li.get_text(strip=True)) < 240
-        ]
-        if candidates:
-            chosen = candidates[day_of_year % len(candidates)]
-            return {
-                "lang": "fa",
-                "source": "ویکی‌گفتاورد",
-                "stale": False,
-                "item": {
-                    "text": chosen,
-                    "author": "گفتاورد برگزیده روز",
-                    "url": "https://fa.wikiquote.org/",
-                },
-            }
-    except Exception as e:
-        print(f"[warn] Persian Wikiquote failed ({e}), falling back to ZenQuotes...")
-
     r = requests.get("https://zenquotes.io/api/today", headers=HEADERS, timeout=TIMEOUT)
     r.raise_for_status()
     q = r.json()[0]
@@ -344,32 +314,50 @@ def fetch_books(day_of_year: int) -> dict:
 def fetch_on_this_day(now: datetime) -> dict:
     mm = now.strftime("%m")
     dd = now.strftime("%d")
-    r = requests.get(
-        f"https://api.wikimedia.org/feed/v1/wikipedia/fa/onthisday/selected/{mm}/{dd}",
-        headers={
-            **HEADERS,
-            "Api-User-Agent": "DAYFOLD/1.0 (github.com/alirezasharifi998/dayfold)",
-        },
-        timeout=TIMEOUT,
-    )
-    r.raise_for_status()
-    events = r.json().get("selected", [])[:5]
-    items = []
-    for ev in events:
-        pages = ev.get("pages", [])
-        url = (
-            pages[0].get("content_urls", {}).get("desktop", {}).get("page")
-            if pages
-            else None
+    try:
+        r = requests.get(
+            f"https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/{mm}/{dd}",
+            headers=WIKIMEDIA_HEADERS,
+            timeout=TIMEOUT,
         )
-        items.append(
+        r.raise_for_status()
+        events = r.json().get("selected", [])[:5]
+        items = []
+        for ev in events:
+            pages = ev.get("pages", [])
+            url = (
+                pages[0].get("content_urls", {}).get("desktop", {}).get("page")
+                if pages
+                else None
+            )
+            items.append(
+                {
+                    "year": ev.get("year"),
+                    "text": ev.get("text", ""),
+                    "url": url,
+                }
+            )
+        return {"lang": "fa", "source": "Wikipedia", "stale": False, "items": items}
+    except Exception as e:
+        print(f"[warn] Wikimedia OnThisDay failed ({e}), falling back to MuffinLabs...")
+        r = requests.get(
+            f"https://history.muffinlabs.com/date/{int(mm)}/{int(dd)}",
+            headers=HEADERS,
+            timeout=TIMEOUT,
+        )
+        r.raise_for_status()
+        events = r.json().get("data", {}).get("Events", [])[:5]
+        items = [
             {
                 "year": ev.get("year"),
                 "text": ev.get("text", ""),
-                "url": url,
+                "url": ev.get("links", [{}])[0].get("link")
+                if ev.get("links")
+                else None,
             }
-        )
-    return {"lang": "fa", "source": "Wikipedia", "stale": False, "items": items}
+            for ev in events
+        ]
+        return {"lang": "en", "source": "History API", "stale": False, "items": items}
 
 
 def safe_run(
