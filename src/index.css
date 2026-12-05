@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+/* Editorial design tokens — AGENTS.md §3 (STRICT OVERRIDES).
+   No shadows, no gradients, no glassmorphism: hairline rules only. */
+@theme {
+  --color-paper: #f9f7f2;
+  --color-surface: #f1ede4;
+  --color-ink: #1a1918;
+  --color-muted: #66625c;
+  --color-rule: #d8d3c8;
+  --color-accent: #b83b2a;
+
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-persian: "Vazirmatn", "Inter", sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  button,
+  select,
+  a {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
