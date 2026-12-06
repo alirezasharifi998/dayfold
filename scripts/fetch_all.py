@@ -2,14 +2,23 @@ import json
 import os
 import re
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import feedparser
 import requests
 from bs4 import BeautifulSoup
-
-LIVE_JSON_URL = "https://alirezasharifi998.github.io/dayfold/data/dayfold.json"
-OUTPUT_PATH = Path("public/data/dayfold.json")
+from config import (
+    FALLBACK_TIMEOUT,
+    GITHUB_LOOKBACK_DAYS,
+    GITHUB_MIN_STARS,
+    LIMITS,
+    LIVE_JSON_URL,
+    OG_IMAGE_FETCH_LIMIT,
+    OG_IMAGE_TIMEOUT,
+    OUTPUT_PATH,
+    REQUEST_TIMEOUT,
+    SUMMARY_MAX_LEN,
+    TELEGRAM_TITLE_MAX_LEN,
+)
 
 WIKIMEDIA_HEADERS = {
     "User-Agent": "DAYFOLD/1.0 (https://github.com/alirezasharifi998/dayfold; contact@dayfold.local) requests/2.31",
@@ -23,25 +32,40 @@ HEADERS = {
     ),
     "Accept-Language": "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7",
 }
-TIMEOUT = 15
 
 
-def clean_html(raw: str, max_len: int = 220) -> str:
+def clean_html(raw: str, max_len: int = SUMMARY_MAX_LEN) -> str:
     if not raw:
         return ""
     text = BeautifulSoup(raw, "html.parser").get_text(" ", strip=True)
     text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"The post .*? appeared first on .*?$", "", text).strip()
+    text = re.sub(r"\s*Discussion\s*\|\s*Link\s*$", "", text).strip()
     return text[:max_len].rstrip() + ("…" if len(text) > max_len else "")
 
 
 def load_previous_data() -> dict:
     try:
-        r = requests.get(LIVE_JSON_URL, headers=HEADERS, timeout=10)
+        r = requests.get(LIVE_JSON_URL, headers=HEADERS, timeout=FALLBACK_TIMEOUT)
         if r.status_code == 200:
             return r.json()
     except Exception as e:
         print(f"[info] No live fallback data found: {e}")
     return {}
+
+
+def extract_og_image(url: str) -> str | None:
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=OG_IMAGE_TIMEOUT)
+        if r.status_code != 200:
+            return None
+        match = re.search(
+            r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+            r.text,
+        )
+        return match.group(1) if match else None
+    except Exception:
+        return None
 
 
 def extract_rss_image(entry) -> str | None:
@@ -52,23 +76,31 @@ def extract_rss_image(entry) -> str | None:
     for link in entry.get("links", []):
         if str(link.get("type", "")).startswith("image/"):
             return link.get("href")
-    html = entry.get("summary", "") or ""
-    match = re.search(r'<img[^>]+src="([^"]+)"', html)
+    html = ""
+    if "content" in entry and entry.content:
+        html += entry.content[0].get("value", "")
+    html += entry.get("summary", "") or ""
+    match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', html)
     return match.group(1) if match else None
 
 
-def fetch_rss(url: str, limit: int = 8) -> list[dict]:
-    r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+def fetch_rss(url: str, limit: int = 15) -> list[dict]:
+    r = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
     r.raise_for_status()
     feed = feedparser.parse(r.content)
     items = []
-    for entry in feed.entries[:limit]:
+    for idx, entry in enumerate(feed.entries[:limit]):
+        img = extract_rss_image(entry)
+        if not img and idx < OG_IMAGE_FETCH_LIMIT and entry.get("link"):
+            img = extract_og_image(entry.get("link"))
         items.append(
             {
                 "title": entry.get("title", "").strip(),
                 "url": entry.get("link", ""),
-                "summary": clean_html(entry.get("summary", "")),
-                "image": extract_rss_image(entry),
+                "summary": clean_html(
+                    entry.get("summary", ""), max_len=SUMMARY_MAX_LEN
+                ),
+                "image": img,
                 "published_at": entry.get("published", None),
             }
         )
@@ -79,7 +111,7 @@ def fetch_rss(url: str, limit: int = 8) -> list[dict]:
 
 def fetch_hacker_news(limit: int = 8) -> list[dict]:
     ids = requests.get(
-        "https://hacker-news.firebaseio.com/v0/topstories.json", timeout=TIMEOUT
+        "https://hacker-news.firebaseio.com/v0/topstories.json", timeout=REQUEST_TIMEOUT
     ).json()[: limit * 2]
     items = []
     for story_id in ids:
@@ -87,7 +119,7 @@ def fetch_hacker_news(limit: int = 8) -> list[dict]:
             break
         s = requests.get(
             f"https://hacker-news.firebaseio.com/v0/item/{story_id}.json",
-            timeout=10,
+            timeout=FALLBACK_TIMEOUT,
         ).json()
         if not s or not s.get("title"):
             continue
@@ -107,12 +139,13 @@ def fetch_hacker_news(limit: int = 8) -> list[dict]:
 
 
 def fetch_ai_tech() -> dict:
+    limit = LIMITS["ai_tech"]
     try:
         return {
             "lang": "fa",
             "source": "Digiato",
             "stale": False,
-            "items": fetch_rss("https://digiato.com/feed/", limit=8),
+            "items": fetch_rss("https://digiato.com/feed/", limit=limit),
         }
     except Exception as e:
         print(f"[warn] Digiato failed ({e}), trying Zoomit...")
@@ -121,7 +154,7 @@ def fetch_ai_tech() -> dict:
                 "lang": "fa",
                 "source": "Zoomit",
                 "stale": False,
-                "items": fetch_rss("https://www.zoomit.ir/feed/", limit=8),
+                "items": fetch_rss("https://www.zoomit.ir/feed/", limit=limit),
             }
         except Exception as e2:
             print(f"[warn] Zoomit failed ({e2}), falling back to Hacker News...")
@@ -129,12 +162,14 @@ def fetch_ai_tech() -> dict:
                 "lang": "en",
                 "source": "Hacker News",
                 "stale": False,
-                "items": fetch_hacker_news(limit=8),
+                "items": fetch_hacker_news(limit=limit),
             }
 
 
 def fetch_open_source() -> dict:
-    since = (datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y-%m-%d")
+    since = (
+        datetime.now(timezone.utc) - timedelta(days=GITHUB_LOOKBACK_DAYS)
+    ).strftime("%Y-%m-%d")
     gh_headers = {**HEADERS, "Accept": "application/vnd.github+json"}
     token = os.getenv("GITHUB_TOKEN")
     if token:
@@ -143,13 +178,13 @@ def fetch_open_source() -> dict:
     r = requests.get(
         "https://api.github.com/search/repositories",
         params={
-            "q": f"created:>{since} stars:>50",
+            "q": f"created:>{since} stars:>{GITHUB_MIN_STARS}",
             "sort": "stars",
             "order": "desc",
-            "per_page": 8,
+            "per_page": LIMITS["open_source"],
         },
         headers=gh_headers,
-        timeout=TIMEOUT,
+        timeout=REQUEST_TIMEOUT,
     )
     r.raise_for_status()
     items = []
@@ -170,9 +205,13 @@ def fetch_open_source() -> dict:
 def fetch_new_models() -> dict:
     r = requests.get(
         "https://huggingface.co/api/models",
-        params={"sort": "trendingScore", "direction": -1, "limit": 8},
+        params={
+            "sort": "trendingScore",
+            "direction": -1,
+            "limit": LIMITS["new_models"],
+        },
         headers=HEADERS,
-        timeout=TIMEOUT,
+        timeout=REQUEST_TIMEOUT,
     )
     r.raise_for_status()
     items = []
@@ -192,12 +231,13 @@ def fetch_new_models() -> dict:
 
 
 def fetch_discoveries() -> dict:
+    limit = LIMITS["discoveries"]
     try:
         return {
             "lang": "en",
             "source": "Product Hunt",
             "stale": False,
-            "items": fetch_rss("https://www.producthunt.com/feed", limit=8),
+            "items": fetch_rss("https://www.producthunt.com/feed", limit=limit),
         }
     except Exception as e:
         print(f"[warn] Product Hunt failed ({e}), falling back to Hacker News...")
@@ -205,28 +245,38 @@ def fetch_discoveries() -> dict:
             "lang": "en",
             "source": "Hacker News",
             "stale": False,
-            "items": fetch_hacker_news(limit=8),
+            "items": fetch_hacker_news(limit=limit),
         }
 
 
 def fetch_telegram_linuxor() -> dict:
-    r = requests.get("https://t.me/s/Linuxor", headers=HEADERS, timeout=TIMEOUT)
+    r = requests.get("https://t.me/s/Linuxor", headers=HEADERS, timeout=REQUEST_TIMEOUT)
     r.raise_for_status()
     soup = BeautifulSoup(r.text, "html.parser")
-    messages = soup.select(".tgme_widget_message_wrap")[-8:]
+    messages = soup.select(".tgme_widget_message_wrap")[-LIMITS["telegram"] :]
     items = []
     for msg in reversed(messages):
+        photo_el = msg.select_one(".tgme_widget_message_photo_wrap")
         text_el = msg.select_one(".tgme_widget_message_text")
         link_el = msg.select_one("a.tgme_widget_message_date")
         if not text_el:
             continue
+        img = None
+        style = photo_el.get("style") if photo_el else None
+        if isinstance(style, str):
+            m = re.search(r"url\(['\"]?(.*?)['\"]?\)", style)
+            if m:
+                img = m.group(1)
         full_text = text_el.get_text(" ", strip=True)
-        title = full_text[:85].rstrip() + ("…" if len(full_text) > 85 else "")
+        title = full_text[:TELEGRAM_TITLE_MAX_LEN].rstrip() + (
+            "…" if len(full_text) > TELEGRAM_TITLE_MAX_LEN else ""
+        )
         items.append(
             {
                 "title": title,
+                "image": img,
                 "url": link_el["href"] if link_el else "https://t.me/Linuxor",
-                "summary": clean_html(full_text, max_len=240),
+                "summary": clean_html(full_text, max_len=SUMMARY_MAX_LEN),
                 "published_at": (
                     link_el.select_one("time")["datetime"]
                     if link_el and link_el.select_one("time")
@@ -244,7 +294,7 @@ def fetch_iran_news() -> dict:
         "lang": "fa",
         "source": "ISNA",
         "stale": False,
-        "items": fetch_rss("https://www.isna.ir/rss", limit=8),
+        "items": fetch_rss("https://www.isna.ir/rss", limit=LIMITS["iran_news"]),
     }
 
 
@@ -252,7 +302,7 @@ def fetch_hafez() -> dict:
     r = requests.get(
         "https://api.ganjoor.net/api/ganjoor/hafez/faal",
         headers=HEADERS,
-        timeout=TIMEOUT,
+        timeout=REQUEST_TIMEOUT,
     )
     r.raise_for_status()
     data = r.json()
@@ -265,14 +315,16 @@ def fetch_hafez() -> dict:
         "stale": False,
         "item": {
             "title": data.get("title", "غزل حافظ"),
-            "verses": verses[:8],  # ۴ بیت اول برای نمایش تمیز روزنامه‌ای
+            "verses": verses[: LIMITS["hafez_verses"]],
             "url": f"https://ganjoor.net{data.get('fullUrl', '')}",
         },
     }
 
 
-def fetch_quote(day_of_year: int) -> dict:
-    r = requests.get("https://zenquotes.io/api/today", headers=HEADERS, timeout=TIMEOUT)
+def fetch_quote() -> dict:
+    r = requests.get(
+        "https://zenquotes.io/api/today", headers=HEADERS, timeout=REQUEST_TIMEOUT
+    )
     r.raise_for_status()
     q = r.json()[0]
     return {
@@ -284,16 +336,25 @@ def fetch_quote(day_of_year: int) -> dict:
 
 
 def fetch_books(day_of_year: int) -> dict:
-    page = (day_of_year % 10) + 1
     r = requests.get(
         "https://openlibrary.org/search.json",
-        params={"language": "per", "limit": 6, "page": page},
+        params={
+            "q": "language:per",
+            "limit": LIMITS["books_pool"],
+        },
         headers=HEADERS,
-        timeout=TIMEOUT,
+        timeout=REQUEST_TIMEOUT,
     )
     r.raise_for_status()
+    docs = r.json().get("docs", [])
+    if not docs:
+        raise ValueError("No Persian books returned from Open Library")
+
+    count = LIMITS["books"]
+    start = (day_of_year * count) % max(len(docs) - count + 1, 1)
+
     items = []
-    for doc in r.json().get("docs", [])[:5]:
+    for doc in docs[start : start + count]:
         cover_id = doc.get("cover_i")
         items.append(
             {
@@ -318,10 +379,10 @@ def fetch_on_this_day(now: datetime) -> dict:
         r = requests.get(
             f"https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/{mm}/{dd}",
             headers=WIKIMEDIA_HEADERS,
-            timeout=TIMEOUT,
+            timeout=REQUEST_TIMEOUT,
         )
         r.raise_for_status()
-        events = r.json().get("selected", [])[:5]
+        events = r.json().get("selected", [])[: LIMITS["on_this_day"]]
         items = []
         for ev in events:
             pages = ev.get("pages", [])
@@ -337,16 +398,16 @@ def fetch_on_this_day(now: datetime) -> dict:
                     "url": url,
                 }
             )
-        return {"lang": "fa", "source": "Wikipedia", "stale": False, "items": items}
+        return {"lang": "en", "source": "Wikipedia", "stale": False, "items": items}
     except Exception as e:
         print(f"[warn] Wikimedia OnThisDay failed ({e}), falling back to MuffinLabs...")
         r = requests.get(
             f"https://history.muffinlabs.com/date/{int(mm)}/{int(dd)}",
             headers=HEADERS,
-            timeout=TIMEOUT,
+            timeout=REQUEST_TIMEOUT,
         )
         r.raise_for_status()
-        events = r.json().get("data", {}).get("Events", [])[:5]
+        events = r.json().get("data", {}).get("Events", [])[: LIMITS["on_this_day"]]
         items = [
             {
                 "year": ev.get("year"),
@@ -431,7 +492,7 @@ def main():
         ),
         "quote": safe_run(
             "quote",
-            lambda: fetch_quote(day_of_year),
+            fetch_quote,
             prev_cats,
             daily_only=True,
             same_day=same_day,
