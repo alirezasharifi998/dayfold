@@ -59,10 +59,10 @@ function writeCache(id, data) {
   }
 }
 
-// Compact masthead "ear": city dropdown, large mono temperature, condition, wind.
+// Compact masthead ear: city dropdown, large mono temperature, condition, wind.
 // The select itself carries the city name, so no duplicate city title is rendered.
 export default function WeatherWidget() {
-  const [cityId, setCityId] = useState('tehran')
+  const [cityId, setCityId] = useState('mashhad')
   const [geoCity, setGeoCity] = useState(null)
   const [weather, setWeather] = useState(null)
   const [status, setStatus] = useState('loading')
@@ -123,46 +123,39 @@ export default function WeatherWidget() {
 
   const current = weather?.current_weather
 
+  // Inline single-line variant: dropdown · temp · condition · wind.
   return (
-    <div>
-      <div className="flex items-center justify-between gap-2">
-        <label className="sr-only" htmlFor="weather-city">
-          Choose city
-        </label>
-        <select
-          id="weather-city"
-          value={cityId}
-          onChange={pickCity}
-          className="border border-rule bg-paper px-1.5 py-0.5 font-sans text-[11px] text-ink"
-        >
-          {CITIES.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-          {geoSupported && <option value="geo">My location</option>}
-        </select>
-      </div>
+    <div className="flex items-center gap-2 font-mono text-[11px]">
+      <label className="sr-only" htmlFor="weather-city">
+        Choose city
+      </label>
+      <select
+        id="weather-city"
+        value={cityId}
+        onChange={pickCity}
+        className="border border-rule bg-paper px-1.5 py-0.5 font-sans text-[11px] text-ink"
+      >
+        {CITIES.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+        {geoSupported && <option value="geo">My location</option>}
+      </select>
 
-      <div className="mt-2 font-mono">
-        {status === 'loading' && <span className="text-xs text-muted">Loading weather…</span>}
-        {status === 'error' && <span className="text-xs text-muted">Weather unavailable.</span>}
-        {status === 'ready' && current && (
-          <>
-            <div className="flex items-end gap-2">
-              <span className="text-[40px] font-medium leading-none tracking-tight">
-                {Math.round(current.temperature)}°
-              </span>
-              <span className="pb-0.5 text-[11px] leading-tight text-muted">
-                {WMO[current.weathercode] ?? '—'}
-              </span>
-            </div>
-            <p className="mt-1.5 text-[11px] text-muted">
-              Wind {Math.round(current.windspeed)} km/h
-            </p>
-          </>
-        )}
-      </div>
+      {status === 'loading' && <span className="text-muted">Loading weather…</span>}
+      {status === 'error' && <span className="text-muted">Weather unavailable.</span>}
+      {status === 'ready' && current && (
+        <>
+          <span className="text-lg font-medium leading-none">
+            {Math.round(current.temperature)}°
+          </span>
+          <span className="text-muted">{WMO[current.weathercode] ?? '—'}</span>
+          <span className="hidden text-muted lg:inline">
+            · Wind {Math.round(current.windspeed)} km/h
+          </span>
+        </>
+      )}
     </div>
   )
 }

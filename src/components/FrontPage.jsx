@@ -20,7 +20,7 @@ function LeadStory({ story }) {
           src={story.image}
           alt=""
           loading="lazy"
-          className="aspect-video w-full border border-rule object-cover"
+          className="aspect-[16/9] w-full border border-rule object-cover"
         />
       )}
       {story.category && (
@@ -86,10 +86,15 @@ function SubStory({ story, side }) {
   )
 }
 
-// AI & Tech 2x2 grid inside the center column; carries the #tech-wire anchor.
-function TechWire({ cat }) {
+// AI & Tech wire inside the center column; carries the #tech-wire anchor.
+// All available items (up to 12) deduplicated against the featured rail:
+// top 4 as thumbnail cards with 2-line summaries, the rest as a 1-line list.
+function TechWire({ cat, featured = [] }) {
   const fa = cat?.lang === 'fa'
-  const items = (cat?.items ?? []).slice(0, 4)
+  const seen = new Set(featured.map((f) => f.url).filter(Boolean))
+  const items = (cat?.items ?? []).filter((it) => !seen.has(it.url)).slice(0, 12)
+  const cards = items.slice(0, 4)
+  const rest = items.slice(4)
   return (
     <div id="tech-wire" className="mt-3 scroll-mt-2">
       <SectionHead
@@ -101,40 +106,80 @@ function TechWire({ cat }) {
       {items.length === 0 ? (
         <p className="py-4 text-[13px] text-muted">No items in today&apos;s edition.</p>
       ) : (
-        <ul className="grid grid-cols-1 gap-x-5 sm:grid-cols-2">
-          {items.map((it, i) => {
-            const itemFa = cat?.lang === 'fa'
-            const time = faTime(it.published_at)
-            return (
+        <>
+          <ul className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
+            {cards.map((it, i) => (
               <li
                 key={i}
-                dir={itemFa ? 'rtl' : 'ltr'}
-                className="border-b border-rule py-2 last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0"
+                dir={fa ? 'rtl' : 'ltr'}
+                className="border-b border-rule py-2.5 last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0"
               >
-                <a
-                  href={it.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`block text-[13px] leading-snug transition-colors duration-200 hover:text-accent ${wireFont(itemFa)}`}
-                >
-                  {it.title}
+                <a href={it.url} target="_blank" rel="noreferrer" className="group block min-w-0">
+                  {it.image && (
+                    <img
+                      src={it.image}
+                      alt=""
+                      loading="lazy"
+                      className="aspect-[16/10] w-full border border-rule object-cover"
+                    />
+                  )}
+                  <span
+                    className={`mt-1.5 block text-[13px] leading-snug transition-colors duration-200 group-hover:text-accent ${wireFont(fa)}`}
+                  >
+                    {it.title}
+                  </span>
+                  {it.summary && (
+                    <span
+                      className={`mt-0.5 block text-[12px] leading-snug text-muted line-clamp-2 ${fa ? 'font-persian' : 'font-sans'}`}
+                    >
+                      {it.summary}
+                    </span>
+                  )}
                 </a>
-                {time && (
-                  <p className="mt-0.5 font-mono text-[10px] text-muted">{time}</p>
-                )}
               </li>
-            )
-          })}
-        </ul>
+            ))}
+          </ul>
+          {rest.length > 0 && (
+            <ul>
+              {rest.map((it, i) => {
+                const time = faTime(it.published_at)
+                return (
+                  <li
+                    key={i}
+                    dir={fa ? 'rtl' : 'ltr'}
+                    className={`border-b border-rule py-1.5 ${i < rest.length - 1 ? '' : 'border-b-0'}`}
+                  >
+                    <a
+                      href={it.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="group flex items-baseline justify-between gap-3"
+                    >
+                      <span
+                        className={`min-w-0 truncate text-[12.5px] leading-snug transition-colors duration-200 group-hover:text-accent ${wireFont(fa)}`}
+                      >
+                        {it.title}
+                      </span>
+                      {time && (
+                        <span className="shrink-0 font-mono text-[10px] text-muted">{time}</span>
+                      )}
+                    </a>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </>
       )}
     </div>
   )
 }
 
-// Left zone: compact Iran wire (RTL). First item carries a small thumbnail.
+// Left zone: Iran wire (RTL), 12 items — thumbnails on the top 3,
+// 2-line summaries for those, 1-line summaries for the rest.
 function IranColumn({ cat }) {
   const fa = cat?.lang === 'fa'
-  const items = (cat?.items ?? []).slice(0, 7)
+  const items = (cat?.items ?? []).slice(0, 12)
   return (
     <div dir={fa ? 'rtl' : 'ltr'} lang={fa ? 'fa' : 'en'}>
       <SectionHead
@@ -151,7 +196,7 @@ function IranColumn({ cat }) {
           {items.map((it, i) => (
             <li key={i} className={`py-2 ${i < items.length - 1 ? 'border-b border-rule' : ''}`}>
               <a href={it.url} target="_blank" rel="noreferrer" className="group flex gap-2.5">
-                {i === 0 && it.image && (
+                {i < 3 && it.image && (
                   <img
                     src={it.image}
                     alt=""
@@ -159,10 +204,19 @@ function IranColumn({ cat }) {
                     className="h-14 w-14 shrink-0 border border-rule object-cover"
                   />
                 )}
-                <span
-                  className={`min-w-0 text-[13px] leading-snug transition-colors duration-200 group-hover:text-accent ${wireFont(fa)}`}
-                >
-                  {it.title}
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={`block text-[13px] leading-snug transition-colors duration-200 group-hover:text-accent ${wireFont(fa)}`}
+                  >
+                    {it.title}
+                  </span>
+                  {it.summary && (
+                    <span
+                      className={`mt-0.5 block text-[12px] leading-snug text-muted ${i < 3 ? 'line-clamp-2' : 'line-clamp-1'} ${fa ? 'font-persian' : 'font-sans'}`}
+                    >
+                      {it.summary}
+                    </span>
+                  )}
                 </span>
               </a>
             </li>
@@ -173,10 +227,11 @@ function IranColumn({ cat }) {
   )
 }
 
-// Right zone, lower half: Linuxor Telegram dispatches (RTL) with Persian timestamps.
+// Right zone, lower half: Linuxor Telegram dispatches (RTL) with Persian timestamps
+// and a thumbnail when the dispatch carries a photo.
 function TelegramColumn({ cat }) {
   const fa = cat?.lang === 'fa'
-  const items = (cat?.items ?? []).slice(0, 6)
+  const items = (cat?.items ?? []).slice(0, 12)
   return (
     <div dir={fa ? 'rtl' : 'ltr'} lang={fa ? 'fa' : 'en'} className="pt-3">
       <SectionHead
@@ -195,18 +250,27 @@ function TelegramColumn({ cat }) {
             return (
               <li
                 key={i}
-                dir={fa ? 'rtl' : 'ltr'}
                 className={`py-2 ${i < items.length - 1 ? 'border-b border-rule' : ''}`}
               >
-                <a href={it.url} target="_blank" rel="noreferrer" className="group block min-w-0">
-                  <span
-                    className={`block text-[12.5px] leading-snug transition-colors duration-200 group-hover:text-accent line-clamp-2 ${wireFont(fa)}`}
-                  >
-                    {it.title}
-                  </span>
-                  {time && (
-                    <span className="mt-0.5 block font-mono text-[10px] text-muted">{time}</span>
+                <a href={it.url} target="_blank" rel="noreferrer" className="group flex gap-2.5">
+                  {it.image && (
+                    <img
+                      src={it.image}
+                      alt=""
+                      loading="lazy"
+                      className="h-12 w-12 shrink-0 border border-rule object-cover"
+                    />
                   )}
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={`block text-[12.5px] leading-snug transition-colors duration-200 group-hover:text-accent line-clamp-2 ${wireFont(fa)}`}
+                    >
+                      {it.title}
+                    </span>
+                    {time && (
+                      <span className="mt-0.5 block font-mono text-[10px] text-muted">{time}</span>
+                    )}
+                  </span>
                 </a>
               </li>
             )
@@ -218,7 +282,7 @@ function TelegramColumn({ cat }) {
 }
 
 // Above-the-fold front page: 12-column 3-zone broadsheet grid.
-// Left: Iran wire (RTL). Center: lead + featured pair + AI/Tech 2x2.
+// Left: Iran wire (RTL). Center: lead + featured pair + AI/Tech wire.
 // Right: Daily Hafez surface box + Telegram wire (both RTL).
 export default function FrontPage({ data }) {
   const cats = data?.categories ?? {}
@@ -240,7 +304,7 @@ export default function FrontPage({ data }) {
               <SubStory story={featured[2]} side="right" />
             </div>
           )}
-          <TechWire cat={cats.ai_tech} />
+          <TechWire cat={cats.ai_tech} featured={featured} />
         </div>
 
         <div className="py-3 lg:col-span-3 lg:pl-4">

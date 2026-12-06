@@ -3,7 +3,7 @@ import { compact } from '../utils/format.js'
 
 // Col 1 — trending GitHub repositories (LTR).
 function OpenSourceCol({ cat }) {
-  const items = (cat?.items ?? []).slice(0, 8)
+  const items = (cat?.items ?? []).slice(0, 14)
   return (
     <div dir="ltr" lang="en">
       <SectionHead title="Open Source" source={cat?.source} stale={cat?.stale} />
@@ -39,7 +39,7 @@ function OpenSourceCol({ cat }) {
 
 // Col 2 — Hugging Face models (LTR): model ID, accent pipeline tag, mono stats.
 function ModelsCol({ cat }) {
-  const items = (cat?.items ?? []).slice(0, 8)
+  const items = (cat?.items ?? []).slice(0, 14)
   return (
     <div dir="ltr" lang="en">
       <SectionHead title="New Models" source={cat?.source} stale={cat?.stale} />
@@ -74,7 +74,7 @@ function ModelsCol({ cat }) {
 
 // Col 3 — Product Hunt / HN discoveries (LTR): title + 1–2 line summary, links out.
 function DiscoveriesCol({ cat }) {
-  const items = (cat?.items ?? []).slice(0, 8)
+  const items = (cat?.items ?? []).slice(0, 14)
   return (
     <div dir="ltr" lang="en">
       <SectionHead title="Discoveries" source={cat?.source} stale={cat?.stale} />

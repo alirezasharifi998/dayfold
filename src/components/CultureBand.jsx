@@ -4,7 +4,7 @@ import SectionHead from './SectionHead.jsx'
 // typographic fallback cover when no image is available.
 function BooksCol({ cat }) {
   const fa = cat?.lang === 'fa'
-  const items = (cat?.items ?? []).slice(0, 5)
+  const items = (cat?.items ?? []).slice(0, 8)
   return (
     <div dir={fa ? 'rtl' : 'ltr'} lang={fa ? 'fa' : 'en'} className="py-3 lg:col-span-7 lg:pr-4">
       <SectionHead
@@ -22,20 +22,28 @@ function BooksCol({ cat }) {
           {items.map((b, i) => (
             <li key={i}>
               <a href={b.url} target="_blank" rel="noreferrer" className="group block min-w-0">
-                {b.image ? (
-                  <img
-                    src={b.image}
-                    alt=""
-                    loading="lazy"
-                    className="aspect-[2/3] w-full border border-rule object-cover"
+                {/* spine fallback is the base layer; the cover image sits on top
+                    and hides itself if it fails to load */}
+                <span className="relative grid aspect-[2/3] w-full place-items-center border border-rule bg-surface p-2 text-center">
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-1 start-1 w-0.5 bg-accent/30"
                   />
-                ) : (
-                  <span className="grid aspect-[2/3] w-full place-items-center border border-rule bg-surface p-2 text-center">
-                    <span className="font-persian text-[11px] font-semibold leading-snug text-muted line-clamp-3">
-                      {b.title}
-                    </span>
+                  <span className="font-persian text-[11px] font-semibold leading-snug text-muted line-clamp-3">
+                    {b.title}
                   </span>
-                )}
+                  {b.image && (
+                    <img
+                      src={b.image}
+                      alt=""
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none'
+                      }}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                  )}
+                </span>
                 <span
                   className={`mt-1.5 block text-[12px] leading-snug line-clamp-2 transition-colors duration-200 group-hover:text-accent ${fa ? 'font-persian font-semibold' : 'font-sans font-semibold'}`}
                 >
@@ -57,9 +65,13 @@ function BooksCol({ cat }) {
 // Right band — On This Day timeline (lang-aware): bold accent mono year + event text.
 function OnThisDayCol({ cat }) {
   const fa = cat?.lang === 'fa'
-  const items = (cat?.items ?? []).slice(0, 6)
+  const items = (cat?.items ?? []).slice(0, 8)
   return (
-    <div dir={fa ? 'rtl' : 'ltr'} lang={fa ? 'fa' : 'en'} className="py-3 lg:col-span-5 lg:pl-4">
+    <div
+      dir={fa ? 'rtl' : 'ltr'}
+      lang={fa ? 'fa' : 'en'}
+      className={`py-3 lg:col-span-5 lg:pl-4 ${fa ? '' : 'text-left'}`}
+    >
       <SectionHead
         title={fa ? 'در چنین روزی' : 'On This Day'}
         lang={cat?.lang ?? 'en'}
