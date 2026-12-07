@@ -2,6 +2,7 @@ from datetime import datetime
 
 import config
 import http_client
+from text_utils import normalize_persian
 
 
 def fetch_hafez() -> dict:
@@ -16,8 +17,11 @@ def fetch_hafez() -> dict:
         "source": "Ganjoor",
         "stale": False,
         "item": {
-            "title": data.get("title", "غزل حافظ"),
-            "verses": verses[: config.LIMITS["hafez_verses"]],
+            "title": normalize_persian(data.get("title", "غزل حافظ")),
+            "verses": [
+                normalize_persian(v)
+                for v in verses[: config.LIMITS["hafez_verses"]]
+            ],
             "url": f"https://ganjoor.net{data.get('fullUrl', '')}",
         },
     }
@@ -56,8 +60,10 @@ def fetch_books(day_of_year: int) -> dict:
         cover_id = doc.get("cover_i")
         items.append(
             {
-                "title": doc.get("title", "بدون عنوان"),
-                "author": ", ".join(doc.get("author_name", ["نویسنده نامشخص"])[:2]),
+                "title": normalize_persian(doc.get("title", "بدون عنوان")),
+                "author": normalize_persian(
+                    ", ".join(doc.get("author_name", ["نویسنده نامشخص"])[:2])
+                ),
                 "year": doc.get("first_publish_year"),
                 "url": f"https://openlibrary.org{doc.get('key', '')}",
                 "image": (

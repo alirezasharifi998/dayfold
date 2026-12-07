@@ -4,7 +4,7 @@ import feedparser
 
 import config
 import http_client
-from text_utils import clean_html
+from text_utils import clean_html, dedupe_by_url, normalize_persian
 
 
 def extract_og_image(url: str) -> str | None:
@@ -57,36 +57,47 @@ def fetch_rss(url: str, limit: int = 15) -> list[dict]:
                 "published_at": entry.get("published", None),
             }
         )
+    items = dedupe_by_url(items)
     if not items:
         raise ValueError(f"Empty RSS feed: {url}")
     return items
 
 
 def fetch_digiato() -> dict:
+    items = fetch_rss(config.DIGIATO_FEED_URL, limit=config.LIMITS["ai_tech"])
     return {
         "lang": "fa",
         "source": "Digiato",
         "stale": False,
-        "items": fetch_rss(config.DIGIATO_FEED_URL, limit=config.LIMITS["ai_tech"]),
+        "items": _normalize_fa(items),
     }
 
 
 def fetch_zoomit() -> dict:
+    items = fetch_rss(config.ZOOMIT_FEED_URL, limit=config.LIMITS["ai_tech"])
     return {
         "lang": "fa",
         "source": "Zoomit",
         "stale": False,
-        "items": fetch_rss(config.ZOOMIT_FEED_URL, limit=config.LIMITS["ai_tech"]),
+        "items": _normalize_fa(items),
     }
 
 
 def fetch_isna() -> dict:
+    items = fetch_rss(config.ISNA_FEED_URL, limit=config.LIMITS["iran_news"])
     return {
         "lang": "fa",
         "source": "ISNA",
         "stale": False,
-        "items": fetch_rss(config.ISNA_FEED_URL, limit=config.LIMITS["iran_news"]),
+        "items": _normalize_fa(items),
     }
+
+
+def _normalize_fa(items: list[dict]) -> list[dict]:
+    for it in items:
+        it["title"] = normalize_persian(it["title"])
+        it["summary"] = normalize_persian(it["summary"])
+    return items
 
 
 def fetch_product_hunt() -> dict:

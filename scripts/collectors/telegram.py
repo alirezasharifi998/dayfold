@@ -4,7 +4,7 @@ from bs4 import BeautifulSoup
 
 import config
 import http_client
-from text_utils import clean_html, truncate
+from text_utils import clean_html, normalize_persian, truncate
 
 
 def fetch_linuxor() -> dict:
@@ -42,4 +42,7 @@ def fetch_linuxor() -> dict:
         )
     if not items:
         raise ValueError("No Telegram messages parsed")
+    for it in items:
+        it["title"] = normalize_persian(it["title"])
+        it["summary"] = normalize_persian(it["summary"])
     return {"lang": "fa", "source": "Linuxor", "stale": False, "items": items}

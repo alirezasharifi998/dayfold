@@ -47,6 +47,12 @@ OPEN_LIBRARY_COVER_URL = "https://covers.openlibrary.org/b/id/{cover_id}-M.jpg"
 WIKIMEDIA_ON_THIS_DAY_URL = "https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/{mm}/{dd}"
 MUFFINLABS_DATE_URL = "https://history.muffinlabs.com/date/{mm}/{dd}"
 
+# HTTP Retry
+RETRY_TOTAL = 2
+RETRY_BACKOFF_FACTOR = 1
+RETRY_STATUS_FORCELIST = (429, 500, 502, 503, 504)
+RETRY_ALLOWED_METHODS = {"GET"}
+
 # Category Item Limits
 LIMITS = {
     "ai_tech": 14,
