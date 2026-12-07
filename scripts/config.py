@@ -16,6 +16,37 @@ TELEGRAM_TITLE_MAX_LEN = 85
 GITHUB_LOOKBACK_DAYS = 14
 GITHUB_MIN_STARS = 50
 
+# HTTP Headers
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    ),
+    "Accept-Language": "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7",
+}
+
+WIKIMEDIA_HEADERS = {
+    "User-Agent": "DAYFOLD/1.0 (https://github.com/alirezasharifi998/dayfold; contact@dayfold.local) requests/2.31",
+    "Accept": "application/json",
+}
+
+# Source URLs
+DIGIATO_FEED_URL = "https://digiato.com/feed/"
+ZOOMIT_FEED_URL = "https://www.zoomit.ir/feed/"
+PRODUCT_HUNT_FEED_URL = "https://www.producthunt.com/feed"
+ISNA_FEED_URL = "https://www.isna.ir/rss"
+HACKER_NEWS_TOP_URL = "https://hacker-news.firebaseio.com/v0/topstories.json"
+HACKER_NEWS_ITEM_URL = "https://hacker-news.firebaseio.com/v0/item/{story_id}.json"
+GITHUB_SEARCH_URL = "https://api.github.com/search/repositories"
+HUGGING_FACE_MODELS_URL = "https://huggingface.co/api/models"
+TELEGRAM_CHANNEL_URL = "https://t.me/s/Linuxor"
+GANJOOR_FAAL_URL = "https://api.ganjoor.net/api/ganjoor/hafez/faal"
+ZENQUOTES_TODAY_URL = "https://zenquotes.io/api/today"
+OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json"
+OPEN_LIBRARY_COVER_URL = "https://covers.openlibrary.org/b/id/{cover_id}-M.jpg"
+WIKIMEDIA_ON_THIS_DAY_URL = "https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/{mm}/{dd}"
+MUFFINLABS_DATE_URL = "https://history.muffinlabs.com/date/{mm}/{dd}"
+
 # Category Item Limits
 LIMITS = {
     "ai_tech": 14,

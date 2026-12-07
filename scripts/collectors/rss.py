@@ -1,0 +1,100 @@
+import re
+
+import feedparser
+
+import config
+import http_client
+from text_utils import clean_html
+
+
+def extract_og_image(url: str) -> str | None:
+    try:
+        r = http_client.get(url, timeout=config.OG_IMAGE_TIMEOUT)
+        if r.status_code != 200:
+            return None
+        match = re.search(
+            r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+            r.text,
+        )
+        return match.group(1) if match else None
+    except Exception:
+        return None
+
+
+def extract_rss_image(entry) -> str | None:
+    if "media_content" in entry and entry.media_content:
+        return entry.media_content[0].get("url")
+    if "media_thumbnail" in entry and entry.media_thumbnail:
+        return entry.media_thumbnail[0].get("url")
+    for link in entry.get("links", []):
+        if str(link.get("type", "")).startswith("image/"):
+            return link.get("href")
+    html = ""
+    if "content" in entry and entry.content:
+        html += entry.content[0].get("value", "")
+    html += entry.get("summary", "") or ""
+    match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', html)
+    return match.group(1) if match else None
+
+
+def fetch_rss(url: str, limit: int = 15) -> list[dict]:
+    r = http_client.get(url)
+    r.raise_for_status()
+    feed = feedparser.parse(r.content)
+    items = []
+    for idx, entry in enumerate(feed.entries[:limit]):
+        img = extract_rss_image(entry)
+        if not img and idx < config.OG_IMAGE_FETCH_LIMIT and entry.get("link"):
+            img = extract_og_image(entry.get("link"))
+        items.append(
+            {
+                "title": entry.get("title", "").strip(),
+                "url": entry.get("link", ""),
+                "summary": clean_html(
+                    entry.get("summary", ""), max_len=config.SUMMARY_MAX_LEN
+                ),
+                "image": img,
+                "published_at": entry.get("published", None),
+            }
+        )
+    if not items:
+        raise ValueError(f"Empty RSS feed: {url}")
+    return items
+
+
+def fetch_digiato() -> dict:
+    return {
+        "lang": "fa",
+        "source": "Digiato",
+        "stale": False,
+        "items": fetch_rss(config.DIGIATO_FEED_URL, limit=config.LIMITS["ai_tech"]),
+    }
+
+
+def fetch_zoomit() -> dict:
+    return {
+        "lang": "fa",
+        "source": "Zoomit",
+        "stale": False,
+        "items": fetch_rss(config.ZOOMIT_FEED_URL, limit=config.LIMITS["ai_tech"]),
+    }
+
+
+def fetch_isna() -> dict:
+    return {
+        "lang": "fa",
+        "source": "ISNA",
+        "stale": False,
+        "items": fetch_rss(config.ISNA_FEED_URL, limit=config.LIMITS["iran_news"]),
+    }
+
+
+def fetch_product_hunt() -> dict:
+    return {
+        "lang": "en",
+        "source": "Product Hunt",
+        "stale": False,
+        "items": fetch_rss(
+            config.PRODUCT_HUNT_FEED_URL, limit=config.LIMITS["discoveries"]
+        ),
+    }
