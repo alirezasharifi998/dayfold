@@ -52,7 +52,18 @@ dayfold/
 ├── .github/workflows/deploy.yml   # Automated 4-hour fetch, build & deploy
 ├── scripts/
 │   ├── requirements.txt           # Python dependencies
-│   └── fetch_all.py               # Data aggregation & fallback pipeline
+│   ├── requirements-dev.txt       # Test dependencies (pytest)
+│   ├── config.py                  # Shared constants: headers, source URLs, timeouts, limits
+│   ├── http_client.py             # Shared requests session + retrying get()
+│   ├── text_utils.py              # clean_html, truncate, normalize_persian, dedupe_by_url
+│   ├── collectors/
+│   │   ├── rss.py                 # RSS feeds: Digiato, Zoomit, ISNA, Product Hunt
+│   │   ├── tech.py                # GitHub, Hugging Face, Hacker News
+│   │   ├── telegram.py            # Linuxor channel scrape
+│   │   └── culture.py             # Hafez, quote, books, on-this-day
+│   ├── tests/                     # Offline pytest suite
+│   └── fetch_all.py               # Orchestration: safe_run, fallback chains, main
+├── pytest.ini                     # Test config (testpaths, pythonpath)
 ├── public/data/dayfold.json       # Generated at build time (gitignored)
 ├── src/                           # React + Tailwind CSS frontend
 ├── AGENT.md                       # AI & engineering design contract
