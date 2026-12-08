@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import config
 import http_client
@@ -23,60 +23,87 @@ def load_previous_data() -> dict:
 
 
 def fetch_ai_tech() -> dict:
-    try:
-        return rss.fetch_digiato()
-    except Exception as e:
-        print(f"[warn] Digiato failed ({e}), trying Zoomit...")
+    sources = (
+        ("Digiato", rss.fetch_digiato),
+        ("Zoomit", rss.fetch_zoomit),
+        ("Hacker News", lambda: tech.fetch_hacker_news(limit=LIMITS["ai_tech"])),
+    )
+
+    last_error: Exception | None = None
+    for name, fetcher in sources:
         try:
-            return rss.fetch_zoomit()
-        except Exception as e2:
-            print(f"[warn] Zoomit failed ({e2}), falling back to Hacker News...")
-            return tech.fetch_hacker_news(limit=LIMITS["ai_tech"])
+            return fetcher()
+        except Exception as e:
+            print(f"[warn] {name} failed ({e}), trying next...")
+            last_error = e
+
+    raise RuntimeError("All AI/tech sources failed") from last_error
 
 
 def fetch_discoveries() -> dict:
-    try:
-        return rss.fetch_product_hunt()
-    except Exception as e:
-        print(f"[warn] Product Hunt failed ({e}), falling back to Hacker News...")
-        return tech.fetch_hacker_news(limit=LIMITS["discoveries"])
+    sources = (
+        ("Product Hunt", rss.fetch_product_hunt),
+        ("Hacker News", lambda: tech.fetch_hacker_news(limit=LIMITS["discoveries"])),
+    )
+
+    last_error: Exception | None = None
+    for name, fetcher in sources:
+        try:
+            return fetcher()
+        except Exception as e:
+            print(f"[warn] {name} failed ({e}), trying next...")
+            last_error = e
+
+    raise RuntimeError("All discovery sources failed") from last_error
 
 
 def fetch_on_this_day(now) -> dict:
-    try:
-        return culture.fetch_wikipedia_on_this_day(now)
-    except Exception as e:
-        print(f"[warn] Wikimedia OnThisDay failed ({e}), falling back to MuffinLabs...")
-        return culture.fetch_history_api_on_this_day(now)
+    sources = (
+        ("Wikimedia OnThisDay", lambda: culture.fetch_wikipedia_on_this_day(now)),
+        ("MuffinLabs", lambda: culture.fetch_history_api_on_this_day(now)),
+    )
+
+    last_error: Exception | None = None
+    for name, fetcher in sources:
+        try:
+            return fetcher()
+        except Exception as e:
+            print(f"[warn] {name} failed ({e}), trying next...")
+            last_error = e
+
+    raise RuntimeError("All OnThisDay sources failed") from last_error
 
 
-def fetch_telegram(prev_categories: dict) -> dict:
-    prev_cat = prev_categories.get("telegram")
-    prev_channels = {
+def _index_prev_channels(prev_categories: dict) -> dict[str, dict]:
+    prev = prev_categories.get("telegram")
+    channels = (prev.get("channels") if isinstance(prev, dict) else None) or []
+    return {
         ch["username"]: ch
-        for ch in (prev_cat.get("channels") if isinstance(prev_cat, dict) else None) or []
+        for ch in channels
         if isinstance(ch, dict) and ch.get("username")
     }
 
+
+def fetch_telegram(cached: dict) -> dict:
     channels = []
-    left_out = 0
+    missing = 0
     for username in config.TELEGRAM_CHANNELS:
         try:
             channels.append(telegram.fetch_channel(username))
         except Exception as e:
             print(f"[warn] Telegram @{username} failed ({e}), reusing previous entry")
-            prev = prev_channels.get(username)
-            if prev:
+
+            if prev := cached.get(username, None):
                 channels.append({**prev, "stale": True})
             else:
-                left_out += 1
+                missing += 1
 
     if not channels:
         raise ValueError("No Telegram channel could be fetched")
     return {
         "lang": "fa",
         "source": "Telegram",
-        "stale": left_out > 0 or any(ch["stale"] for ch in channels),
+        "stale": missing > 0 or any(ch["stale"] for ch in channels),
         "channels": channels,
     }
 
@@ -132,7 +159,8 @@ def build_featured(categories: dict) -> list[dict]:
 
 
 def main():
-    now = datetime.now(timezone.utc)
+
+    now = datetime.now(UTC)
     today_key = now.strftime("%Y-%m-%d")
     day_of_year = now.timetuple().tm_yday
 
@@ -145,7 +173,11 @@ def main():
         "open_source": safe_run("open_source", tech.fetch_github, prev_cats),
         "new_models": safe_run("new_models", tech.fetch_hugging_face, prev_cats),
         "discoveries": safe_run("discoveries", fetch_discoveries, prev_cats),
-        "telegram": safe_run("telegram", lambda: fetch_telegram(prev_cats), prev_cats),
+        "telegram": safe_run(
+            "telegram",
+            lambda: fetch_telegram(cached=_index_prev_channels(prev_cats)),
+            prev_cats,
+        ),
         "iran_news": safe_run("iran_news", rss.fetch_isna, prev_cats),
         "hafez": safe_run(
             "hafez", culture.fetch_hafez, prev_cats, daily_only=True, same_day=same_day

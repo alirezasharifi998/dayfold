@@ -3,13 +3,12 @@ http_client.session.get; nothing here touches the network or public/."""
 
 import json
 
-import pytest
-import requests
-
 import config
+import feedparser
 import fetch_all
 import http_client
-import feedparser
+import pytest
+import requests
 from collectors import culture, rss, tech, telegram
 from text_utils import clean_html, dedupe_by_url, normalize_persian, truncate
 
@@ -107,14 +106,16 @@ def test_dedupe_by_url_keeps_first_and_empty_urls():
 
 def test_extract_rss_image_priority():
     media = feedparser.FeedParserDict(media_content=[{"url": "https://img/1.jpg"}])
-    assert rss.extract_rss_image(media) == "https://img/1.jpg"
+    assert rss._extract_rss_image(media) == "https://img/1.jpg"
     thumb = feedparser.FeedParserDict(media_thumbnail=[{"url": "https://img/2.jpg"}])
-    assert rss.extract_rss_image(thumb) == "https://img/2.jpg"
-    links = feedparser.FeedParserDict(links=[{"type": "image/jpeg", "href": "https://img/3.jpg"}])
-    assert rss.extract_rss_image(links) == "https://img/3.jpg"
+    assert rss._extract_rss_image(thumb) == "https://img/2.jpg"
+    links = feedparser.FeedParserDict(
+        links=[{"type": "image/jpeg", "href": "https://img/3.jpg"}]
+    )
+    assert rss._extract_rss_image(links) == "https://img/3.jpg"
     inline = feedparser.FeedParserDict(summary='<img src="https://img/4.jpg">')
-    assert rss.extract_rss_image(inline) == "https://img/4.jpg"
-    assert rss.extract_rss_image(feedparser.FeedParserDict(summary="no image")) is None
+    assert rss._extract_rss_image(inline) == "https://img/4.jpg"
+    assert rss._extract_rss_image(feedparser.FeedParserDict(summary="no image")) is None
 
 
 def test_fetch_rss_parses_items_and_applies_og_limit(monkeypatch):
@@ -125,7 +126,7 @@ def test_fetch_rss_parses_items_and_applies_og_limit(monkeypatch):
             ("site.example/", FakeResponse(text=OG_HTML)),
         ],
     )
-    items = rss.fetch_rss("https://site.example/feed")
+    items = rss._fetch_rss("https://site.example/feed")
     assert len(items) == 5
     assert items[0] == {
         "title": "First post",
@@ -143,12 +144,14 @@ def test_fetch_rss_parses_items_and_applies_og_limit(monkeypatch):
 def test_fetch_rss_dedupes_and_respects_limit(monkeypatch):
     dup = """<item><title>Dup post</title><link>https://site.example/a</link>
   <description>dup</description></item>"""
-    feed = RSS_FEED.replace("<item><title>Second post", dup + "<item><title>Second post")
+    feed = RSS_FEED.replace(
+        "<item><title>Second post", dup + "<item><title>Second post"
+    )
     install_router(
         monkeypatch,
         [("site.example/feed", FakeResponse(content=feed.encode()))],
     )
-    items = rss.fetch_rss("https://site.example/feed")
+    items = rss._fetch_rss("https://site.example/feed")
     assert [i["url"] for i in items] == [
         "https://site.example/a",
         "https://site.example/b",
@@ -158,7 +161,7 @@ def test_fetch_rss_dedupes_and_respects_limit(monkeypatch):
     ]
     assert items[0]["title"] == "First post"  # first occurrence wins
 
-    limited = rss.fetch_rss("https://site.example/feed", limit=2)
+    limited = rss._fetch_rss("https://site.example/feed", limit=2)
     # Both windows entries share one url, so dedupe leaves a single item.
     assert [i["url"] for i in limited] == ["https://site.example/a"]
 
@@ -167,7 +170,7 @@ def test_fetch_rss_empty_feed_raises(monkeypatch):
     empty = b"<rss version='2.0'><channel><title>t</title></channel></rss>"
     install_router(monkeypatch, [("f.example", FakeResponse(content=empty))])
     with pytest.raises(ValueError, match="Empty RSS feed"):
-        rss.fetch_rss("https://f.example/rss")
+        rss._fetch_rss("https://f.example/rss")
 
 
 def test_rss_collectors_normalize_persian_text(monkeypatch):
@@ -209,7 +212,7 @@ def telegram_html(first_text, header_title="لينوكس"):
     <time datetime="2025-12-07T10:00:00+00:00"></time></a>
 </div>
 <div class="tgme_widget_message_wrap">
-  <div class="tgme_widget_message_text">{'x' * 100}</div>
+  <div class="tgme_widget_message_text">{"x" * 100}</div>
   <a class="tgme_widget_message_date" href="https://t.me/Linuxor/100">
     <time datetime="2025-12-06T09:00:00+00:00"></time></a>
 </div>
@@ -224,9 +227,7 @@ def test_telegram_parsing(monkeypatch):
             (
                 "t.me/s/Linuxor",
                 FakeResponse(
-                    text=telegram_html(
-                        "سلام <b>دنیا</b> — پیام اول با ك و ي"
-                    )
+                    text=telegram_html("سلام <b>دنیا</b> — پیام اول با ك و ي")
                 ),
             )
         ],
@@ -266,7 +267,12 @@ def test_telegram_title_falls_back_to_username(monkeypatch):
 def test_telegram_no_messages_raises(monkeypatch):
     install_router(
         monkeypatch,
-        [("t.me/s/Linuxor", FakeResponse(text="<div class='tgme_widget_message_wrap'></div>"))],
+        [
+            (
+                "t.me/s/Linuxor",
+                FakeResponse(text="<div class='tgme_widget_message_wrap'></div>"),
+            )
+        ],
     )
     with pytest.raises(ValueError, match="No Telegram messages parsed"):
         telegram.fetch_channel("Linuxor")
@@ -453,9 +459,7 @@ def test_safe_run_unavailable_placeholder():
 def test_safe_run_daily_skip_returns_previous_untouched():
     prev_cat = {"lang": "en", "source": "X", "stale": False, "items": [1]}
 
-    out = fetch_all.safe_run(
-        "k", boom, {"k": prev_cat}, daily_only=True, same_day=True
-    )
+    out = fetch_all.safe_run("k", boom, {"k": prev_cat}, daily_only=True, same_day=True)
     assert out is prev_cat
 
 
@@ -468,15 +472,29 @@ def test_build_featured_picks_first_items_in_fixed_order():
             "lang": "fa",
             "source": "Digiato",
             "stale": False,
-            "items": [{"title": "t1", "url": "u1", "summary": "s1", "image": None,
-                       "published_at": None}],
+            "items": [
+                {
+                    "title": "t1",
+                    "url": "u1",
+                    "summary": "s1",
+                    "image": None,
+                    "published_at": None,
+                }
+            ],
         },
         "open_source": {
             "lang": "en",
             "source": "GitHub",
             "stale": False,
-            "items": [{"title": "t3", "url": "u3", "summary": "s3", "image": None,
-                       "published_at": "c"}],
+            "items": [
+                {
+                    "title": "t3",
+                    "url": "u3",
+                    "summary": "s3",
+                    "image": None,
+                    "published_at": "c",
+                }
+            ],
         },
         "discoveries": {"lang": "en", "source": "X", "stale": True, "items": []},
     }
@@ -500,7 +518,9 @@ def test_main_writes_expected_structure_to_tmp(monkeypatch, tmp_path):
     monkeypatch.setattr(fetch_all, "fetch_ai_tech", lambda: canned([{"title": "a"}]))
     monkeypatch.setattr(tech, "fetch_github", lambda: canned([{"title": "b"}]))
     monkeypatch.setattr(tech, "fetch_hugging_face", lambda: canned([{"title": "c"}]))
-    monkeypatch.setattr(fetch_all, "fetch_discoveries", lambda: canned([{"title": "d"}]))
+    monkeypatch.setattr(
+        fetch_all, "fetch_discoveries", lambda: canned([{"title": "d"}])
+    )
     monkeypatch.setattr(
         fetch_all,
         "fetch_telegram",
@@ -523,7 +543,9 @@ def test_main_writes_expected_structure_to_tmp(monkeypatch, tmp_path):
         lambda: {"lang": "en", "source": "ZenQuotes", "stale": False, "item": {}},
     )
     monkeypatch.setattr(culture, "fetch_books", lambda day: canned([{"title": "g"}]))
-    monkeypatch.setattr(fetch_all, "fetch_on_this_day", lambda now: canned([{"title": "h"}]))
+    monkeypatch.setattr(
+        fetch_all, "fetch_on_this_day", lambda now: canned([{"title": "h"}])
+    )
 
     fetch_all.main()
 

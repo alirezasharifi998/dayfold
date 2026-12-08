@@ -1,13 +1,12 @@
 import re
 
-import feedparser
-
 import config
+import feedparser
 import http_client
 from text_utils import clean_html, dedupe_by_url, normalize_persian
 
 
-def extract_og_image(url: str) -> str | None:
+def _extract_og_image(url: str) -> str | None:
     try:
         r = http_client.get(url, timeout=config.OG_IMAGE_TIMEOUT)
         if r.status_code != 200:
@@ -21,7 +20,7 @@ def extract_og_image(url: str) -> str | None:
         return None
 
 
-def extract_rss_image(entry) -> str | None:
+def _extract_rss_image(entry) -> str | None:
     if "media_content" in entry and entry.media_content:
         return entry.media_content[0].get("url")
     if "media_thumbnail" in entry and entry.media_thumbnail:
@@ -37,15 +36,22 @@ def extract_rss_image(entry) -> str | None:
     return match.group(1) if match else None
 
 
-def fetch_rss(url: str, limit: int = 15) -> list[dict]:
+def _normalize_fa(items: list[dict]) -> list[dict]:
+    for it in items:
+        it["title"] = normalize_persian(it["title"])
+        it["summary"] = normalize_persian(it["summary"])
+    return items
+
+
+def _fetch_rss(url: str, limit: int = 15) -> list[dict]:
     r = http_client.get(url)
     r.raise_for_status()
     feed = feedparser.parse(r.content)
     items = []
     for idx, entry in enumerate(feed.entries[:limit]):
-        img = extract_rss_image(entry)
+        img = _extract_rss_image(entry)
         if not img and idx < config.OG_IMAGE_FETCH_LIMIT and entry.get("link"):
-            img = extract_og_image(entry.get("link"))
+            img = _extract_og_image(entry.get("link"))
         items.append(
             {
                 "title": entry.get("title", "").strip(),
@@ -64,7 +70,7 @@ def fetch_rss(url: str, limit: int = 15) -> list[dict]:
 
 
 def fetch_digiato() -> dict:
-    items = fetch_rss(config.DIGIATO_FEED_URL, limit=config.LIMITS["ai_tech"])
+    items = _fetch_rss(config.DIGIATO_FEED_URL, limit=config.LIMITS["ai_tech"])
     return {
         "lang": "fa",
         "source": "Digiato",
@@ -74,7 +80,7 @@ def fetch_digiato() -> dict:
 
 
 def fetch_zoomit() -> dict:
-    items = fetch_rss(config.ZOOMIT_FEED_URL, limit=config.LIMITS["ai_tech"])
+    items = _fetch_rss(config.ZOOMIT_FEED_URL, limit=config.LIMITS["ai_tech"])
     return {
         "lang": "fa",
         "source": "Zoomit",
@@ -84,7 +90,7 @@ def fetch_zoomit() -> dict:
 
 
 def fetch_isna() -> dict:
-    items = fetch_rss(config.ISNA_FEED_URL, limit=config.LIMITS["iran_news"])
+    items = _fetch_rss(config.ISNA_FEED_URL, limit=config.LIMITS["iran_news"])
     return {
         "lang": "fa",
         "source": "ISNA",
@@ -93,19 +99,12 @@ def fetch_isna() -> dict:
     }
 
 
-def _normalize_fa(items: list[dict]) -> list[dict]:
-    for it in items:
-        it["title"] = normalize_persian(it["title"])
-        it["summary"] = normalize_persian(it["summary"])
-    return items
-
-
 def fetch_product_hunt() -> dict:
     return {
         "lang": "en",
         "source": "Product Hunt",
         "stale": False,
-        "items": fetch_rss(
+        "items": _fetch_rss(
             config.PRODUCT_HUNT_FEED_URL, limit=config.LIMITS["discoveries"]
         ),
     }

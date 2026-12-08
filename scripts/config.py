@@ -40,12 +40,14 @@ HACKER_NEWS_ITEM_URL = "https://hacker-news.firebaseio.com/v0/item/{story_id}.js
 GITHUB_SEARCH_URL = "https://api.github.com/search/repositories"
 HUGGING_FACE_MODELS_URL = "https://huggingface.co/api/models"
 # Telegram channels, in display order; LIMITS["telegram"] applies per channel.
-TELEGRAM_CHANNELS = ["Linuxor"]
+TELEGRAM_CHANNELS = ["Linuxor", "devtwitter"]
 GANJOOR_FAAL_URL = "https://api.ganjoor.net/api/ganjoor/hafez/faal"
 ZENQUOTES_TODAY_URL = "https://zenquotes.io/api/today"
 OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json"
 OPEN_LIBRARY_COVER_URL = "https://covers.openlibrary.org/b/id/{cover_id}-M.jpg"
-WIKIMEDIA_ON_THIS_DAY_URL = "https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/{mm}/{dd}"
+WIKIMEDIA_ON_THIS_DAY_URL = (
+    "https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/{mm}/{dd}"
+)
 MUFFINLABS_DATE_URL = "https://history.muffinlabs.com/date/{mm}/{dd}"
 
 # HTTP Retry
