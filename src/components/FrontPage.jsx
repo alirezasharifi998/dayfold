@@ -1,5 +1,6 @@
 import SectionHead from './SectionHead.jsx'
 import HafezBox from './HafezBox.jsx'
+import TelegramColumn from './TelegramColumn.jsx'
 import { dayMonth, faTime } from '../utils/format.js'
 
 // Headline font pairing per AGENTS.md §4: Vazirmatn bold for Persian,
@@ -221,60 +222,6 @@ function IranColumn({ cat }) {
               </a>
             </li>
           ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
-// Right zone, lower half: Linuxor Telegram dispatches (RTL) with Persian timestamps
-// and a thumbnail when the dispatch carries a photo.
-function TelegramColumn({ cat }) {
-  const fa = cat?.lang === 'fa'
-  const items = (cat?.items ?? []).slice(0, 12)
-  return (
-    <div dir={fa ? 'rtl' : 'ltr'} lang={fa ? 'fa' : 'en'} className="pt-3">
-      <SectionHead
-        title={fa ? 'لینوکسور در تلگرام' : 'Telegram Dispatches'}
-        subtitle={fa ? 'Telegram' : undefined}
-        lang={cat?.lang ?? 'en'}
-        source={cat?.source}
-        stale={cat?.stale}
-      />
-      {items.length === 0 ? (
-        <p className="py-4 text-[13px] text-muted">No dispatches in today&apos;s edition.</p>
-      ) : (
-        <ul>
-          {items.map((it, i) => {
-            const time = faTime(it.published_at)
-            return (
-              <li
-                key={i}
-                className={`py-2 ${i < items.length - 1 ? 'border-b border-rule' : ''}`}
-              >
-                <a href={it.url} target="_blank" rel="noreferrer" className="group flex gap-2.5">
-                  {it.image && (
-                    <img
-                      src={it.image}
-                      alt=""
-                      loading="lazy"
-                      className="h-12 w-12 shrink-0 border border-rule object-cover"
-                    />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={`block text-[12.5px] leading-snug transition-colors duration-200 group-hover:text-accent line-clamp-2 ${wireFont(fa)}`}
-                    >
-                      {it.title}
-                    </span>
-                    {time && (
-                      <span className="mt-0.5 block font-mono text-[10px] text-muted">{time}</span>
-                    )}
-                  </span>
-                </a>
-              </li>
-            )
-          })}
         </ul>
       )}
     </div>

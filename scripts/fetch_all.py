@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timezone
 
+import config
 import http_client
 from collectors import culture, rss, tech, telegram
 from config import (
@@ -47,6 +48,37 @@ def fetch_on_this_day(now) -> dict:
     except Exception as e:
         print(f"[warn] Wikimedia OnThisDay failed ({e}), falling back to MuffinLabs...")
         return culture.fetch_history_api_on_this_day(now)
+
+
+def fetch_telegram(prev_categories: dict) -> dict:
+    prev_cat = prev_categories.get("telegram")
+    prev_channels = {
+        ch["username"]: ch
+        for ch in (prev_cat.get("channels") if isinstance(prev_cat, dict) else None) or []
+        if isinstance(ch, dict) and ch.get("username")
+    }
+
+    channels = []
+    left_out = 0
+    for username in config.TELEGRAM_CHANNELS:
+        try:
+            channels.append(telegram.fetch_channel(username))
+        except Exception as e:
+            print(f"[warn] Telegram @{username} failed ({e}), reusing previous entry")
+            prev = prev_channels.get(username)
+            if prev:
+                channels.append({**prev, "stale": True})
+            else:
+                left_out += 1
+
+    if not channels:
+        raise ValueError("No Telegram channel could be fetched")
+    return {
+        "lang": "fa",
+        "source": "Telegram",
+        "stale": left_out > 0 or any(ch["stale"] for ch in channels),
+        "channels": channels,
+    }
 
 
 def safe_run(
@@ -113,7 +145,7 @@ def main():
         "open_source": safe_run("open_source", tech.fetch_github, prev_cats),
         "new_models": safe_run("new_models", tech.fetch_hugging_face, prev_cats),
         "discoveries": safe_run("discoveries", fetch_discoveries, prev_cats),
-        "telegram": safe_run("telegram", telegram.fetch_linuxor, prev_cats),
+        "telegram": safe_run("telegram", lambda: fetch_telegram(prev_cats), prev_cats),
         "iran_news": safe_run("iran_news", rss.fetch_isna, prev_cats),
         "hafez": safe_run(
             "hafez", culture.fetch_hafez, prev_cats, daily_only=True, same_day=same_day

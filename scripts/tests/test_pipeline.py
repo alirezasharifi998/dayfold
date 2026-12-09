@@ -6,6 +6,7 @@ import json
 import pytest
 import requests
 
+import config
 import fetch_all
 import http_client
 import feedparser
@@ -189,8 +190,17 @@ def test_rss_collectors_normalize_persian_text(monkeypatch):
 # --- Telegram parsing ---
 
 
-def telegram_html(first_text):
+def telegram_html(first_text, header_title="لينوكس"):
+    title_el = (
+        f'<div class="tgme_channel_info_header_title">{header_title}</div>'
+        if header_title
+        else ""
+    )
     return f"""
+{title_el}
+<div class="tgme_widget_message_wrap">
+  <div class="tgme_widget_message_text">بدون تاریخ</div>
+</div>
 <div class="tgme_widget_message_wrap">
   <div class="tgme_widget_message_photo_wrap"
        style="background-image:url('https://cdn.t.me/photo1.jpg')"></div>
@@ -221,14 +231,36 @@ def test_telegram_parsing(monkeypatch):
             )
         ],
     )
-    cat = telegram.fetch_linuxor()
-    assert cat == dict(lang="fa", source="Linuxor", stale=False, items=cat["items"])
-    assert [i["title"] for i in cat["items"]] == ["x" * 85 + "…", "سلام دنیا — پیام اول با ک و ی"]
+    cat = telegram.fetch_channel("Linuxor")
+    assert cat == dict(
+        username="Linuxor",
+        title="لینوکس",
+        url="https://t.me/Linuxor",
+        stale=False,
+        items=cat["items"],
+    )
+    assert [i["title"] for i in cat["items"]] == [
+        "x" * 85 + "…",
+        "سلام دنیا — پیام اول با ک و ی",
+        "بدون تاریخ",
+    ]
     first = cat["items"][1]
     assert first["image"] == "https://cdn.t.me/photo1.jpg"
     assert first["url"] == "https://t.me/Linuxor/101"
     assert first["published_at"] == "2025-12-07T10:00:00+00:00"
     assert first["summary"] == "سلام دنیا — پیام اول با ک و ی"
+    no_date = cat["items"][2]
+    assert no_date["url"] == "https://t.me/Linuxor"
+    assert no_date["published_at"] is None
+
+
+def test_telegram_title_falls_back_to_username(monkeypatch):
+    install_router(
+        monkeypatch,
+        [("t.me/s/Linuxor", FakeResponse(text=telegram_html("پیام", header_title="")))],
+    )
+    cat = telegram.fetch_channel("Linuxor")
+    assert cat["title"] == "Linuxor"
 
 
 def test_telegram_no_messages_raises(monkeypatch):
@@ -237,7 +269,114 @@ def test_telegram_no_messages_raises(monkeypatch):
         [("t.me/s/Linuxor", FakeResponse(text="<div class='tgme_widget_message_wrap'></div>"))],
     )
     with pytest.raises(ValueError, match="No Telegram messages parsed"):
-        telegram.fetch_linuxor()
+        telegram.fetch_channel("Linuxor")
+
+
+# --- fetch_telegram orchestration ---
+
+
+def chan(username, title, stale=False):
+    return {
+        "username": username,
+        "title": title,
+        "url": f"https://t.me/{username}",
+        "stale": stale,
+        "items": [{"title": f"{title} item"}],
+    }
+
+
+def test_fetch_telegram_builds_channels_in_config_order(monkeypatch):
+    monkeypatch.setattr(config, "TELEGRAM_CHANNELS", ["aa", "bb"])
+    monkeypatch.setattr(telegram, "fetch_channel", lambda u: chan(u, f"title-{u}"))
+    cat = fetch_all.fetch_telegram({})
+    assert cat == {
+        "lang": "fa",
+        "source": "Telegram",
+        "stale": False,
+        "channels": [chan("aa", "title-aa"), chan("bb", "title-bb")],
+    }
+
+
+def test_fetch_telegram_failed_channel_reuses_previous_entry(monkeypatch):
+    monkeypatch.setattr(config, "TELEGRAM_CHANNELS", ["aa", "bb"])
+    prev = {
+        "telegram": {
+            "lang": "fa",
+            "source": "Telegram",
+            "stale": False,
+            "channels": [chan("aa", "قدیمی")],
+        }
+    }
+
+    def fake_fetch(username):
+        if username == "aa":
+            raise RuntimeError("down")
+        return chan(username, f"title-{username}")
+
+    monkeypatch.setattr(telegram, "fetch_channel", fake_fetch)
+    cat = fetch_all.fetch_telegram(prev)
+    assert [c["username"] for c in cat["channels"]] == ["aa", "bb"]
+    assert cat["channels"][0] == {**chan("aa", "قدیمی"), "stale": True}
+    assert cat["channels"][1]["stale"] is False
+    assert cat["stale"] is True
+
+
+def test_fetch_telegram_failed_channel_without_previous_is_left_out(monkeypatch):
+    monkeypatch.setattr(config, "TELEGRAM_CHANNELS", ["aa", "bb"])
+
+    def fake_fetch(username):
+        if username == "aa":
+            raise RuntimeError("down")
+        return chan(username, f"title-{username}")
+
+    monkeypatch.setattr(telegram, "fetch_channel", fake_fetch)
+    cat = fetch_all.fetch_telegram({})
+    assert [c["username"] for c in cat["channels"]] == ["bb"]
+    assert cat["stale"] is True
+
+
+def test_fetch_telegram_all_channels_failing_raises(monkeypatch):
+    monkeypatch.setattr(config, "TELEGRAM_CHANNELS", ["aa", "bb"])
+    monkeypatch.setattr(telegram, "fetch_channel", boom)
+    with pytest.raises(ValueError, match="No Telegram channel"):
+        fetch_all.fetch_telegram({})
+
+
+def test_fetch_telegram_old_format_previous_data_counts_as_no_previous(monkeypatch):
+    monkeypatch.setattr(config, "TELEGRAM_CHANNELS", ["aa"])
+    prev = {
+        "telegram": {
+            "lang": "fa",
+            "source": "Linuxor",
+            "stale": False,
+            "items": [{"title": "old"}],
+        }
+    }
+    monkeypatch.setattr(telegram, "fetch_channel", boom)
+    with pytest.raises(ValueError, match="No Telegram channel"):
+        fetch_all.fetch_telegram(prev)
+
+    monkeypatch.setattr(telegram, "fetch_channel", lambda u: chan(u, "t"))
+    cat = fetch_all.fetch_telegram(prev)
+    assert cat["stale"] is False
+    assert [c["username"] for c in cat["channels"]] == ["aa"]
+
+
+def test_fetch_telegram_drops_channels_removed_from_config(monkeypatch):
+    monkeypatch.setattr(config, "TELEGRAM_CHANNELS", ["aa"])
+    prev = {
+        "telegram": {
+            "lang": "fa",
+            "source": "Telegram",
+            "stale": False,
+            "channels": [chan("old", "قدیمی"), chan("aa", "current")],
+        }
+    }
+    monkeypatch.setattr(telegram, "fetch_channel", boom)
+    cat = fetch_all.fetch_telegram(prev)
+    assert [c["username"] for c in cat["channels"]] == ["aa"]
+    assert cat["channels"][0]["stale"] is True
+    assert cat["stale"] is True
 
 
 # --- Fallback chains ---
@@ -362,7 +501,16 @@ def test_main_writes_expected_structure_to_tmp(monkeypatch, tmp_path):
     monkeypatch.setattr(tech, "fetch_github", lambda: canned([{"title": "b"}]))
     monkeypatch.setattr(tech, "fetch_hugging_face", lambda: canned([{"title": "c"}]))
     monkeypatch.setattr(fetch_all, "fetch_discoveries", lambda: canned([{"title": "d"}]))
-    monkeypatch.setattr(telegram, "fetch_linuxor", lambda: canned([{"title": "e"}]))
+    monkeypatch.setattr(
+        fetch_all,
+        "fetch_telegram",
+        lambda prev: {
+            "lang": "fa",
+            "source": "Telegram",
+            "stale": False,
+            "channels": [chan("Linuxor", "t-Linuxor")],
+        },
+    )
     monkeypatch.setattr(rss, "fetch_isna", lambda: canned([{"title": "f"}]))
     monkeypatch.setattr(
         culture,

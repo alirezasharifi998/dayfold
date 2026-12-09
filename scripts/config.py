@@ -39,7 +39,8 @@ HACKER_NEWS_TOP_URL = "https://hacker-news.firebaseio.com/v0/topstories.json"
 HACKER_NEWS_ITEM_URL = "https://hacker-news.firebaseio.com/v0/item/{story_id}.json"
 GITHUB_SEARCH_URL = "https://api.github.com/search/repositories"
 HUGGING_FACE_MODELS_URL = "https://huggingface.co/api/models"
-TELEGRAM_CHANNEL_URL = "https://t.me/s/Linuxor"
+# Telegram channels, in display order; LIMITS["telegram"] applies per channel.
+TELEGRAM_CHANNELS = ["Linuxor"]
 GANJOOR_FAAL_URL = "https://api.ganjoor.net/api/ganjoor/hafez/faal"
 ZENQUOTES_TODAY_URL = "https://zenquotes.io/api/today"
 OPEN_LIBRARY_SEARCH_URL = "https://openlibrary.org/search.json"

@@ -4,7 +4,7 @@ const SOURCE_LINKS = {
   GitHub: 'https://github.com',
   'Hugging Face': 'https://huggingface.co',
   ISNA: 'https://www.isna.ir',
-  Linuxor: 'https://t.me/Linuxor',
+  Telegram: 'https://telegram.org',
   Ganjoor: 'https://ganjoor.net',
   'Open Library': 'https://openlibrary.org',
   Wikipedia: 'https://www.wikipedia.org',

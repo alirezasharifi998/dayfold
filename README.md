@@ -25,7 +25,7 @@ Live site: [alirezasharifi998.github.io/dayfold](https://alirezasharifi998.githu
 | **Open Source** | GitHub Search API *(Trending last 14 days)* | REST API | Every 4 hours |
 | **New Models** | Hugging Face *(Trending score)* | REST API | Every 4 hours |
 | **Discoveries** | Product Hunt *(Fallback: Hacker News)* | RSS / REST | Every 4 hours |
-| **Telegram** | Linuxor (`t.me/s/Linuxor`) | HTML Scrape | Every 4 hours |
+| **Telegram** | Public channels via `TELEGRAM_CHANNELS` in `scripts/config.py` | HTML Scrape | Every 4 hours |
 | **Iran News** | ISNA | RSS | Every 4 hours |
 | **Hafez** | Ganjoor API | REST API | Daily |
 | **Quotes** | Persian Wikiquote *(Fallback: ZenQuotes)* | MediaWiki / REST | Daily |
@@ -59,7 +59,7 @@ dayfold/
 │   ├── collectors/
 │   │   ├── rss.py                 # RSS feeds: Digiato, Zoomit, ISNA, Product Hunt
 │   │   ├── tech.py                # GitHub, Hugging Face, Hacker News
-│   │   ├── telegram.py            # Linuxor channel scrape
+│   │   ├── telegram.py            # public Telegram channel scrape
 │   │   └── culture.py             # Hafez, quote, books, on-this-day
 │   ├── tests/                     # Offline pytest suite
 │   └── fetch_all.py               # Orchestration: safe_run, fallback chains, main

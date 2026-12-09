@@ -106,9 +106,25 @@ The frontend consumes `./data/dayfold.json` (use `import.meta.env.BASE_URL + 'da
     },
     "telegram": {
       "lang": "fa",
-      "source": "Linuxor",
+      "source": "Telegram",
       "stale": false,
-      "items": []
+      "channels": [
+        {
+          "username": "Linuxor",
+          "title": "string",
+          "url": "https://t.me/Linuxor",
+          "stale": false,
+          "items": [
+            {
+              "title": "string",
+              "image": "string | null",
+              "url": "string",
+              "summary": "string",
+              "published_at": "string | null"
+            }
+          ]
+        }
+      ]
     },
     "iran_news": {
       "lang": "fa",
@@ -145,6 +161,8 @@ The frontend consumes `./data/dayfold.json` (use `import.meta.env.BASE_URL + 'da
 ```
 
 Always handle missing image, empty items, or stale: true gracefully without crashing.
+
+The `telegram` category carries multiple public channels: `channels` follows the display order of `TELEGRAM_CHANNELS` in `scripts/config.py`, `source` is always `"Telegram"`, and each channel entry carries its own `stale` flag (the category-level `stale` is true if any channel is stale or missing).
 
 6. Vite Configuration Requirement
    vite.config.js MUST include base: '/dayfold/' for GitHub Pages compatibility.
