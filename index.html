@@ -8,6 +8,21 @@
       content="DAYFOLD — All in one. Just enough. A fast, calm daily newspaper for tech, AI, open source and Persian culture."
     />
     <title>DAYFOLD — All in one. Just enough.</title>
+    <script>
+      // Apply the stored (or OS-preferred) theme before first paint to avoid
+      // a flash of the wrong theme; useTheme.js takes over after hydration.
+      ;(() => {
+        try {
+          const t = localStorage.getItem('dayfold:theme')
+          if (
+            t === 'dark' ||
+            (!t && matchMedia('(prefers-color-scheme: dark)').matches)
+          ) {
+            document.documentElement.classList.add('dark')
+          }
+        } catch {}
+      })()
+    </script>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F9F7F2'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-weight='bold' font-size='22' text-anchor='middle' fill='%23B83B2A'%3ED%3C/text%3E%3C/svg%3E"

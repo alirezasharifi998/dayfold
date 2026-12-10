@@ -16,7 +16,24 @@
   --font-persian: "Vazirmatn", "Inter", sans-serif;
 }
 
+/* Dark mode re-skins the app by overriding the token values under .dark
+   (set on <html> by useTheme.js). Same warm-newsprint hues at night:
+   contrast checked >= 4.5:1 for ink/muted/accent on paper (WCAG AA). */
+.dark {
+  color-scheme: dark;
+  --color-paper: #171614;
+  --color-surface: #211f1c;
+  --color-ink: #ece7dd;
+  --color-muted: #a39d92;
+  --color-rule: #3a3733;
+  --color-accent: #d96957;
+}
+
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
   body {
     background: var(--color-paper);
     color: var(--color-ink);

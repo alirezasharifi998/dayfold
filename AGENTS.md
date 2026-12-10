@@ -30,6 +30,17 @@ Even when using UI/UX skills, **DO NOT** build a SaaS dashboard. Strictly avoid 
 - **Rules (1px Hairline Dividers):** `#D8D3C8`
 - **Editorial Accent (Tags / Links / Active States):** `#B83B2A`
 
+### Dark Palette (Night Edition)
+
+Same warm-newsprint hues after dark, applied by overriding the `--color-*` tokens under `.dark` in `src/index.css` (the `.dark` class lives on `<html>`, controlled by `src/hooks/useTheme.js`). Contrast is WCAG AA: ink 14.7:1, muted 6.7:1, accent 5.3:1 on paper. The light values above stay untouched.
+
+- **Paper:** `#171614`
+- **Surface:** `#211F1C`
+- **Ink:** `#ECE7DD`
+- **Muted:** `#A39D92`
+- **Rules:** `#3A3733` (same subtle hairline weight as light mode)
+- **Editorial Accent:** `#D96957` (the print red, lightened for dark paper)
+
 ### Typography Stack
 
 - **English Headlines / Display:** `Newsreader` (serif, weights 500–700, italic for quotes)
