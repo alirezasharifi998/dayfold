@@ -120,6 +120,7 @@ The frontend consumes `./data/dayfold.json` (use `import.meta.env.BASE_URL + 'da
               "image": "string | null",
               "url": "string",
               "summary": "string",
+              "full_text": "string (complete untruncated post text; line breaks preserved; may be absent in stale/cached data — fall back to summary)",
               "published_at": "string | null"
             }
           ]

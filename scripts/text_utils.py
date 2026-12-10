@@ -1,12 +1,31 @@
 import re
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from config import SUMMARY_MAX_LEN
 
 
 def truncate(text: str, max_len: int) -> str:
     return text[:max_len].rstrip() + ("…" if len(text) > max_len else "")
+
+
+# Tags whose boundaries count as line breaks in a Telegram message body.
+_BLOCK_TAGS = ("p", "div", "blockquote", "pre", "ul", "ol", "li", "h1", "h2", "h3")
+
+
+def message_text(el: Tag) -> str:
+    """Plain text of an element with <br> and block boundaries kept as newlines.
+
+    Mutates the parsed subtree (br tags are replaced), so callers must read any
+    flattened preview text from it first.
+    """
+    for br in el.find_all("br"):
+        br.replace_with("\n")
+    for block in el.find_all(_BLOCK_TAGS):
+        block.insert_before("\n")
+        block.insert_after("\n")
+    lines = (re.sub(r"\s+", " ", line).strip() for line in el.get_text().split("\n"))
+    return "\n".join(line for line in lines if line)
 
 
 def normalize_persian(text: str) -> str:

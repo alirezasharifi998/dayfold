@@ -1,9 +1,6 @@
 from bs4 import BeautifulSoup
-from collectors.telegram import (
-    _forwarded_source,
-    filter_cached_items,
-    is_advertisement,
-)
+from collectors.telegram import _forwarded_source
+from collectors.telegram_ads import filter_cached_items, is_advertisement
 
 
 def test_extracts_forwarded_source_from_telegram_html():

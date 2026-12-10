@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import config
 import http_client
-from collectors import culture, rss, tech, telegram
+from collectors import culture, rss, tech, telegram, telegram_ads
 from config import (
     FALLBACK_TIMEOUT,
     LIMITS,
@@ -102,7 +102,7 @@ def fetch_telegram(prev_categories: dict) -> dict:
                 channels.append(
                     {
                         **prev,
-                        "items": telegram.filter_cached_items(prev.get("items", [])),
+                        "items": telegram_ads.filter_cached_items(prev.get("items", [])),
                         "stale": True,
                     }
                 )
