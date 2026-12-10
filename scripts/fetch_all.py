@@ -84,16 +84,21 @@ def _index_prev_channels(prev_categories: dict) -> dict[str, dict]:
     }
 
 
-def fetch_telegram(cached: dict) -> dict:
+def fetch_telegram(prev_categories: dict) -> dict:
     channels = []
     missing = 0
+
+    # Index previous Telegram channels by username
+    cached_channels = _index_prev_channels(prev_categories)
+
     for username in config.TELEGRAM_CHANNELS:
         try:
             channels.append(telegram.fetch_channel(username))
+
         except Exception as e:
             print(f"[warn] Telegram @{username} failed ({e}), reusing previous entry")
 
-            if prev := cached.get(username, None):
+            if prev := cached_channels.get(username):
                 channels.append(
                     {
                         **prev,
@@ -106,6 +111,7 @@ def fetch_telegram(cached: dict) -> dict:
 
     if not channels:
         raise ValueError("No Telegram channel could be fetched")
+
     return {
         "lang": "fa",
         "source": "Telegram",
@@ -181,7 +187,7 @@ def main():
         "discoveries": safe_run("discoveries", fetch_discoveries, prev_cats),
         "telegram": safe_run(
             "telegram",
-            lambda: fetch_telegram(cached=_index_prev_channels(prev_cats)),
+            lambda: fetch_telegram(prev_cats),
             prev_cats,
         ),
         "iran_news": safe_run("iran_news", rss.fetch_isna, prev_cats),
