@@ -31,6 +31,8 @@ WIKIMEDIA_HEADERS = {
 }
 
 # Source URLs
+LONG_READ_FEED_URL = "https://newsletter.pragmaticengineer.com/feed"
+HUGGING_FACE_DAILY_PAPERS_URL = "https://huggingface.co/api/daily_papers"
 DIGIATO_FEED_URL = "https://digiato.com/feed/"
 ZOOMIT_FEED_URL = "https://www.zoomit.ir/feed/"
 PRODUCT_HUNT_FEED_URL = "https://www.producthunt.com/feed"
@@ -67,5 +69,7 @@ LIMITS = {
     "books": 5,
     "books_pool": 30,
     "on_this_day": 8,
-    "hafez_verses": 8,  # ۴ بیت اول
+    "hafez_verses": 8,
+    "long_read": 8,
+    "research_radar": 8,
 }

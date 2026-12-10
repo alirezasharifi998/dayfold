@@ -108,3 +108,17 @@ def fetch_product_hunt() -> dict:
             config.PRODUCT_HUNT_FEED_URL, limit=config.LIMITS["discoveries"]
         ),
     }
+
+
+def fetch_long_read() -> dict:
+    items = _fetch_rss(
+        config.LONG_READ_FEED_URL,
+        limit=config.LIMITS["long_read"],
+    )
+
+    return {
+        "lang": "en",
+        "source": "The Pragmatic Engineer",
+        "stale": False,
+        "items": items,
+    }

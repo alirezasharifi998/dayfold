@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import config
 import http_client
-from collectors import culture, rss, tech, telegram, telegram_ads
+from collectors import culture, knowledge, rss, tech, telegram, telegram_ads
 from config import (
     FALLBACK_TIMEOUT,
     LIMITS,
@@ -102,7 +102,9 @@ def fetch_telegram(prev_categories: dict) -> dict:
                 channels.append(
                     {
                         **prev,
-                        "items": telegram_ads.filter_cached_items(prev.get("items", [])),
+                        "items": telegram_ads.filter_cached_items(
+                            prev.get("items", [])
+                        ),
                         "stale": True,
                     }
                 )
@@ -201,12 +203,15 @@ def main():
             daily_only=True,
             same_day=same_day,
         ),
-        "books": safe_run(
-            "books",
-            lambda: culture.fetch_books(day_of_year),
+        "long_read": safe_run(
+            "long_read",
+            rss.fetch_long_read,
             prev_cats,
-            daily_only=True,
-            same_day=same_day,
+        ),
+        "research_radar": safe_run(
+            "research_radar",
+            knowledge.fetch_research_radar,
+            prev_cats,
         ),
         "on_this_day": safe_run(
             "on_this_day",
