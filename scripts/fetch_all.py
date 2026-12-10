@@ -94,7 +94,13 @@ def fetch_telegram(cached: dict) -> dict:
             print(f"[warn] Telegram @{username} failed ({e}), reusing previous entry")
 
             if prev := cached.get(username, None):
-                channels.append({**prev, "stale": True})
+                channels.append(
+                    {
+                        **prev,
+                        "items": telegram.filter_cached_items(prev.get("items", [])),
+                        "stale": True,
+                    }
+                )
             else:
                 missing += 1
 
