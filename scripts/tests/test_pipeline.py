@@ -250,9 +250,42 @@ def test_telegram_parsing(monkeypatch):
     assert first["url"] == "https://t.me/Linuxor/101"
     assert first["published_at"] == "2025-12-07T10:00:00+00:00"
     assert first["summary"] == "سلام دنیا — پیام اول با ک و ی"
+    assert first["full_text"] == "سلام دنیا — پیام اول با ک و ی"
     no_date = cat["items"][2]
     assert no_date["url"] == "https://t.me/Linuxor"
     assert no_date["published_at"] is None
+
+
+def test_telegram_full_text_keeps_breaks_and_flattens_previews(monkeypatch):
+    body = """
+پاراگراف اول با ك<br/>
+خط دوم ادامه همان پاراگراف
+<p>پاراگراف دوم</p>
+<blockquote>نقل قول پایانی</blockquote>
+"""
+    install_router(
+        monkeypatch,
+        [("t.me/s/Linuxor", FakeResponse(text=telegram_html(body)))],
+    )
+    item = telegram.fetch_channel("Linuxor")["items"][1]
+    assert item["full_text"] == (
+        "پاراگراف اول با ک\nخط دوم ادامه همان پاراگراف\nپاراگراف دوم\nنقل قول پایانی"
+    )
+    flat = "پاراگراف اول با ک خط دوم ادامه همان پاراگراف پاراگراف دوم نقل قول پایانی"
+    assert item["title"] == flat  # previews stay single-line and untruncated
+    assert item["summary"] == flat
+
+
+def test_telegram_full_text_is_not_truncated(monkeypatch):
+    long_text = ("کلمه " * 80).strip()  # 400 chars, beyond both preview limits
+    install_router(
+        monkeypatch,
+        [("t.me/s/Linuxor", FakeResponse(text=telegram_html(long_text)))],
+    )
+    item = telegram.fetch_channel("Linuxor")["items"][1]
+    assert item["full_text"] == long_text
+    assert item["title"] == truncate(long_text, config.TELEGRAM_TITLE_MAX_LEN)
+    assert item["summary"] == truncate(long_text, config.SUMMARY_MAX_LEN)
 
 
 def test_telegram_title_falls_back_to_username(monkeypatch):
