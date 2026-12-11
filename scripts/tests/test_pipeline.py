@@ -9,7 +9,7 @@ import fetch_all
 import http_client
 import pytest
 import requests
-from collectors import culture, rss, tech, telegram
+from collectors import culture, knowledge, rss, tech, telegram
 from text_utils import clean_html, dedupe_by_url, normalize_persian, truncate
 
 
@@ -548,12 +548,14 @@ def canned(items):
 def test_main_writes_expected_structure_to_tmp(monkeypatch, tmp_path):
     monkeypatch.setattr(fetch_all, "OUTPUT_PATH", tmp_path / "dayfold.json")
     monkeypatch.setattr(fetch_all, "load_previous_data", lambda: {})
+
     monkeypatch.setattr(fetch_all, "fetch_ai_tech", lambda: canned([{"title": "a"}]))
     monkeypatch.setattr(tech, "fetch_github", lambda: canned([{"title": "b"}]))
     monkeypatch.setattr(tech, "fetch_hugging_face", lambda: canned([{"title": "c"}]))
     monkeypatch.setattr(
         fetch_all, "fetch_discoveries", lambda: canned([{"title": "d"}])
     )
+
     monkeypatch.setattr(
         fetch_all,
         "fetch_telegram",
@@ -564,7 +566,9 @@ def test_main_writes_expected_structure_to_tmp(monkeypatch, tmp_path):
             "channels": [chan("Linuxor", "t-Linuxor")],
         },
     )
+
     monkeypatch.setattr(rss, "fetch_isna", lambda: canned([{"title": "f"}]))
+
     monkeypatch.setattr(
         culture,
         "fetch_hafez",
@@ -575,16 +579,22 @@ def test_main_writes_expected_structure_to_tmp(monkeypatch, tmp_path):
         "fetch_quote",
         lambda: {"lang": "en", "source": "ZenQuotes", "stale": False, "item": {}},
     )
-    monkeypatch.setattr(culture, "fetch_books", lambda day: canned([{"title": "g"}]))
+
+    monkeypatch.setattr(rss, "fetch_long_read", lambda: canned([{"title": "g"}]))
     monkeypatch.setattr(
-        fetch_all, "fetch_on_this_day", lambda now: canned([{"title": "h"}])
+        knowledge, "fetch_research_radar", lambda: canned([{"title": "h"}])
+    )
+    monkeypatch.setattr(
+        fetch_all, "fetch_on_this_day", lambda now: canned([{"title": "i"}])
     )
 
     fetch_all.main()
 
     data = json.loads((tmp_path / "dayfold.json").read_text(encoding="utf-8"))
+
     assert list(data.keys()) == ["meta", "featured", "categories"]
     assert list(data["meta"].keys()) == ["generated_at", "date_key"]
+
     assert list(data["categories"].keys()) == [
         "ai_tech",
         "open_source",
@@ -594,12 +604,17 @@ def test_main_writes_expected_structure_to_tmp(monkeypatch, tmp_path):
         "iran_news",
         "hafez",
         "quote",
-        "books",
+        "long_read",
+        "research_radar",
         "on_this_day",
     ]
+
     assert [f["category"] for f in data["featured"]] == [
         "AI & Tech",
         "Discoveries",
         "Open Source",
     ]
-    assert data["categories"]["on_this_day"]["items"] == [{"title": "h"}]
+
+    assert data["categories"]["long_read"]["items"] == [{"title": "g"}]
+    assert data["categories"]["research_radar"]["items"] == [{"title": "h"}]
+    assert data["categories"]["on_this_day"]["items"] == [{"title": "i"}]
