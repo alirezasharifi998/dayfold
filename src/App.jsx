@@ -1,6 +1,7 @@
 import Masthead from './components/Masthead.jsx'
 import FrontPage from './components/FrontPage.jsx'
 import DevDesk from './components/DevDesk.jsx'
+import ResearchRadar from './components/ResearchRadar.jsx'
 import CultureBand from './components/CultureBand.jsx'
 import Footer from './components/Footer.jsx'
 import useDayfoldData from './hooks/useDayfoldData.js'
@@ -43,6 +44,7 @@ export default function App() {
         <main>
           <FrontPage data={data} />
           <DevDesk categories={categories} />
+          <ResearchRadar cat={categories.research_radar} />
           <CultureBand categories={categories} />
         </main>
 
