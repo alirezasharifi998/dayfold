@@ -12,6 +12,12 @@ OG_IMAGE_FETCH_LIMIT = 3
 SUMMARY_MAX_LEN = 240
 TELEGRAM_TITLE_MAX_LEN = 85
 
+# In-app article reader (full_text in long_read / research_radar items).
+READER_MAX_LEN = 20000
+# RSS teasers below this length are paywalled-post previews, not full
+# articles — they stay summary-only instead of being shown as full text.
+FULL_TEXT_MIN_LEN = 800
+
 # GitHub Trending Window
 GITHUB_LOOKBACK_DAYS = 14
 GITHUB_MIN_STARS = 50

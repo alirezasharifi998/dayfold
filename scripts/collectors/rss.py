@@ -3,7 +3,12 @@ import re
 import config
 import feedparser
 import http_client
-from text_utils import clean_html, dedupe_by_url, normalize_persian
+from text_utils import (
+    clean_html,
+    dedupe_by_url,
+    extract_article_text,
+    normalize_persian,
+)
 
 
 def _extract_og_image(url: str) -> str | None:
@@ -43,7 +48,7 @@ def _normalize_fa(items: list[dict]) -> list[dict]:
     return items
 
 
-def _fetch_rss(url: str, limit: int = 15) -> list[dict]:
+def _fetch_rss(url: str, limit: int = 15, with_full_text: bool = False) -> list[dict]:
     r = http_client.get(url)
     r.raise_for_status()
     feed = feedparser.parse(r.content)
@@ -52,17 +57,26 @@ def _fetch_rss(url: str, limit: int = 15) -> list[dict]:
         img = _extract_rss_image(entry)
         if not img and idx < config.OG_IMAGE_FETCH_LIMIT and entry.get("link"):
             img = _extract_og_image(entry.get("link"))
-        items.append(
-            {
-                "title": entry.get("title", "").strip(),
-                "url": entry.get("link", ""),
-                "summary": clean_html(
-                    entry.get("summary", ""), max_len=config.SUMMARY_MAX_LEN
-                ),
-                "image": img,
-                "published_at": entry.get("published", None),
-            }
-        )
+        item = {
+            "title": entry.get("title", "").strip(),
+            "url": entry.get("link", ""),
+            "summary": clean_html(
+                entry.get("summary", ""), max_len=config.SUMMARY_MAX_LEN
+            ),
+            "image": img,
+            "published_at": entry.get("published", None),
+        }
+        # Feeds that ship the whole post (content:encoded) give the in-app
+        # reader full text straight from the publisher — no page scraping.
+        if with_full_text:
+            content = entry.get("content") or []
+            full = extract_article_text(
+                content[0].get("value", "") if content else "",
+                max_len=config.READER_MAX_LEN,
+            )
+            if full:
+                item["full_text"] = full
+        items.append(item)
     items = dedupe_by_url(items)
     if not items:
         raise ValueError(f"Empty RSS feed: {url}")
@@ -114,7 +128,15 @@ def fetch_long_read() -> dict:
     items = _fetch_rss(
         config.LONG_READ_FEED_URL,
         limit=config.LIMITS["long_read"],
+        with_full_text=True,
     )
+
+    # Short feed payloads are paywalled-post teasers — keep those summary-only
+    # so the reader never presents a preview as the full article.
+    for item in items:
+        full = item.get("full_text", "")
+        if full and len(full) < config.FULL_TEXT_MIN_LEN:
+            del item["full_text"]
 
     return {
         "lang": "en",

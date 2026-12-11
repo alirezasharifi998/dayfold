@@ -1,11 +1,13 @@
+import { useState } from 'react'
+import ArticleReader from './ArticleReader.jsx'
 import SectionHead from './SectionHead.jsx'
 import { compact, dayMonth } from '../utils/format.js'
 
 // Full-width band under the DevDesk: the day's research papers get room to
-// breathe — two columns of numbered entries on desktop, one on mobile.
-// Summaries are capped teasers (AGENTS.md: never fetch article text), so the
-// title, authors, and "Paper ↗" link carry the reader to the original.
-function PaperEntry({ it, index }) {
+// breathe — two columns of numbered entries on desktop, one on mobile. Titles
+// open the in-app reader (abstract, never the full paper); the canonical
+// "Paper ↗" link stays visible on the card and inside the reader.
+function PaperEntry({ it, index, onOpen }) {
   const date = dayMonth(it.published_at)
   const authors = (it.authors ?? []).filter(Boolean).join(', ')
   return (
@@ -20,14 +22,13 @@ function PaperEntry({ it, index }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2.5">
           <h3 className="min-w-0 flex-1 text-[15px] leading-snug font-serif font-bold">
-            <a
-              href={it.url}
-              target="_blank"
-              rel="noreferrer"
-              className="transition-colors duration-200 hover:text-accent"
+            <button
+              type="button"
+              onClick={onOpen}
+              className="block min-w-0 w-full cursor-pointer text-start transition-colors duration-200 hover:text-accent"
             >
               {it.title}
-            </a>
+            </button>
           </h3>
           {it.image && (
             <img
@@ -72,6 +73,7 @@ export default function ResearchRadar({ cat }) {
   const items = (cat?.items ?? []).slice(0, 8)
   const half = Math.ceil(items.length / 2)
   const columns = [items.slice(0, half), items.slice(half)]
+  const [readerIdx, setReaderIdx] = useState(null)
 
   return (
     <section id="research" aria-label="Research radar" className="scroll-mt-2 border-b border-rule">
@@ -93,13 +95,27 @@ export default function ResearchRadar({ cat }) {
               .map((col, c) => (
                 <div key={c} className="lg:first:pr-4 lg:last:pl-4">
                   {col.map((it, i) => (
-                    <PaperEntry key={i} it={it} index={c * half + i} />
+                    <PaperEntry
+                      key={i}
+                      it={it}
+                      index={c * half + i}
+                      onOpen={() => setReaderIdx(c * half + i)}
+                    />
                   ))}
                 </div>
               ))}
           </div>
         )}
       </div>
+      {readerIdx !== null && items[readerIdx] && (
+        <ArticleReader
+          item={items[readerIdx]}
+          kind="paper"
+          source={cat?.source}
+          fa={cat?.lang === 'fa'}
+          onClose={() => setReaderIdx(null)}
+        />
+      )}
     </section>
   )
 }

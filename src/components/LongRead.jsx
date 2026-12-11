@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import ArticleReader from './ArticleReader.jsx'
 import SectionHead from './SectionHead.jsx'
 import { dayMonth } from '../utils/format.js'
 
@@ -5,15 +7,32 @@ import { dayMonth } from '../utils/format.js'
 // Newsreader bold for English display type.
 const headlineFont = (fa) => (fa ? 'font-persian font-bold' : 'font-serif font-bold')
 
+// Title trigger for the in-app reader: a real button (keyboard/announce as a
+// control), styled like the display headline. The external source link stays
+// a separate visible affordance on the card.
+function TitleButton({ title, fa, onOpen, className = '' }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`block min-w-0 w-full cursor-pointer text-start transition-colors duration-200 hover:text-accent ${className}`}
+    >
+      <span className={headlineFont(fa)}>{title}</span>
+    </button>
+  )
+}
+
 // Left band — Long Read features well (lang-aware): the lead essay gets display
-// type and its full teaser (summaries are capped, not full article text — the
-// original link is the only way to read on); further picks are slim serif rows.
+// type and its teaser; every title opens the in-app reader, and the source link
+// remains visible on the card and inside the reader. Further picks are slim
+// serif rows.
 function LongReadCol({ cat }) {
   const fa = cat?.lang === 'fa'
   const items = (cat?.items ?? []).slice(0, 8)
   const feature = items[0]
   const rest = items.slice(1)
   const featureDate = dayMonth(feature?.published_at)
+  const [readerIdx, setReaderIdx] = useState(null)
 
   return (
     <div dir={fa ? 'rtl' : 'ltr'} lang={fa ? 'fa' : 'en'} className="py-3 lg:col-span-7 lg:pr-4">
@@ -41,15 +60,12 @@ function LongReadCol({ cat }) {
                 className="aspect-[16/9] w-full border border-rule object-cover"
               />
             )}
-            <h3 className={`mt-2.5 text-[22px] leading-tight ${headlineFont(fa)}`}>
-              <a
-                href={feature.url}
-                target="_blank"
-                rel="noreferrer"
-                className="transition-colors duration-200 hover:text-accent"
-              >
-                {feature.title}
-              </a>
+            <h3 className="mt-2.5 text-[22px] leading-tight">
+              <TitleButton
+                title={feature.title}
+                fa={fa}
+                onOpen={() => setReaderIdx(0)}
+              />
             </h3>
             {feature.summary && (
               <p
@@ -66,9 +82,9 @@ function LongReadCol({ cat }) {
                   href={feature.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-mono text-[10px] uppercase tracking-wider text-accent transition-opacity duration-200 hover:opacity-80"
+                  className="uppercase tracking-wider text-muted transition-colors duration-200 hover:text-accent"
                 >
-                  {fa ? 'خواندن متن کامل ↗' : 'Read the original ↗'}
+                  {fa ? 'منبع اصلی ↗' : 'Source ↗'}
                 </a>
               )}
             </p>
@@ -82,36 +98,39 @@ function LongReadCol({ cat }) {
                     key={i}
                     className={`py-2.5 ${i < rest.length - 1 ? 'border-b border-rule' : ''}`}
                   >
-                    <a
-                      href={it.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="group block min-w-0"
-                    >
-                      <span
-                        className={`block text-[14px] leading-snug transition-colors duration-200 group-hover:text-accent ${headlineFont(fa)}`}
+                    <h4 className="min-w-0">
+                      <TitleButton
+                        title={it.title}
+                        fa={fa}
+                        onOpen={() => setReaderIdx(i + 1)}
+                        className="text-[14px] leading-snug"
+                      />
+                    </h4>
+                    {it.summary && (
+                      <p
+                        className={`mt-0.5 text-[12px] leading-snug text-muted line-clamp-1 ${fa ? 'font-persian' : 'font-sans'}`}
                       >
-                        {it.title}
-                      </span>
-                      {it.summary && (
-                        <span
-                          className={`mt-0.5 block text-[12px] leading-snug text-muted line-clamp-1 ${fa ? 'font-persian' : 'font-sans'}`}
-                        >
-                          {it.summary}
-                        </span>
-                      )}
-                      {date && (
-                        <span className="mt-0.5 block font-mono text-[10px] text-muted">
-                          {date}
-                        </span>
-                      )}
-                    </a>
+                        {it.summary}
+                      </p>
+                    )}
+                    {date && (
+                      <p className="mt-0.5 font-mono text-[10px] text-muted">{date}</p>
+                    )}
                   </li>
                 )
               })}
             </ul>
           )}
         </>
+      )}
+      {readerIdx !== null && items[readerIdx] && (
+        <ArticleReader
+          item={items[readerIdx]}
+          kind="article"
+          source={cat?.source}
+          fa={fa}
+          onClose={() => setReaderIdx(null)}
+        />
       )}
     </div>
   )

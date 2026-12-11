@@ -10,7 +10,13 @@ import http_client
 import pytest
 import requests
 from collectors import culture, knowledge, rss, tech, telegram
-from text_utils import clean_html, dedupe_by_url, normalize_persian, truncate
+from text_utils import (
+    clean_html,
+    dedupe_by_url,
+    extract_article_text,
+    normalize_persian,
+    truncate,
+)
 
 
 def boom(*args, **kwargs):
@@ -50,6 +56,19 @@ RSS_FEED = """<rss version="2.0"><channel><title>t</title>
 </channel></rss>"""
 
 OG_HTML = '<html><meta property="og:image" content="https://img.site/og.jpg"></html>'
+
+# content:encoded carries the publisher's full post for the in-app reader.
+RSS_FULL_FEED = """<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>t</title>
+<item><title>Full post</title><link>https://site.example/full</link>
+  <description>Short teaser</description>
+  <content:encoded><![CDATA[<p>Paragraph one of a long read walks through the operational details of the migration, the sequencing decisions the team made under deadline pressure, and the small production failures that shaped the final architecture, told with the specific latency numbers and incident timelines that make the story credible rather than aspirational, including the rollback that nobody planned for on the second week.</p><script>evil()</script><p>Paragraph two keeps going well beyond the summary, covering the staffing model that made the strangler-fig rollout survivable, the cost envelope before and after the switch, and the two rituals that kept the page load down while the system grew, so the reader pane has genuine article content to display instead of a bare teaser paragraph, ending with the one retrospective lesson the team would pass on to the next team attempting the same move.</p>]]></content:encoded>
+</item></channel></rss>"""
+
+RSS_TEASER_FEED = """<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>t</title>
+<item><title>Paywalled post</title><link>https://site.example/teaser</link>
+  <description>Paywalled teaser</description>
+  <content:encoded><![CDATA[<p>Only the opening lines are visible without a subscription.</p>]]></content:encoded>
+</item></channel></rss>"""
 
 
 def install_router(monkeypatch, routes):
@@ -618,3 +637,91 @@ def test_main_writes_expected_structure_to_tmp(monkeypatch, tmp_path):
     assert data["categories"]["long_read"]["items"] == [{"title": "g"}]
     assert data["categories"]["research_radar"]["items"] == [{"title": "h"}]
     assert data["categories"]["on_this_day"]["items"] == [{"title": "i"}]
+
+
+# --- in-app article reader: extraction & full_text plumbing ---
+
+
+def test_extract_article_text_paragraphs_and_junk():
+    raw = (
+        "<article><script>evil()</script><style>.x{}</style>"
+        "<h2>Intro</h2><p>First  paragraph.</p>"
+        "<p>Second<br/>line.</p><aside>Share buttons</aside></article>"
+    )
+    out = extract_article_text(raw)
+    assert out == "Intro\n\nFirst paragraph.\n\nSecond\nline."
+
+
+def test_extract_article_text_empty_and_truncation():
+    assert extract_article_text("") == ""
+    assert extract_article_text("<p>only script<script>x()</script></p>") == "only script"
+    assert extract_article_text("a" * 50, max_len=10) == "aaaaaaaaaa…"
+
+
+def test_long_read_items_carry_full_text(monkeypatch):
+    install_router(
+        monkeypatch,
+        [
+            (
+                "newsletter.pragmaticengineer.com",
+                FakeResponse(content=RSS_FULL_FEED.encode()),
+            ),
+            ("site.example/", FakeResponse(text=OG_HTML)),
+        ],
+    )
+    items = rss.fetch_long_read()["items"]
+    full = items[0]["full_text"]
+    assert full.startswith("Paragraph one of a long read walks")
+    assert "\n\n" in full and "<" not in full and "evil()" not in full
+    assert items[0]["summary"].startswith("Short teaser")
+
+
+def test_long_read_drops_teaser_sized_full_text(monkeypatch):
+    install_router(
+        monkeypatch,
+        [
+            (
+                "newsletter.pragmaticengineer.com",
+                FakeResponse(content=RSS_TEASER_FEED.encode()),
+            ),
+            ("site.example/", FakeResponse(text=OG_HTML)),
+        ],
+    )
+    items = rss.fetch_long_read()["items"]
+    assert "full_text" not in items[0]
+    assert items[0]["summary"].startswith("Paywalled teaser")
+
+
+def test_research_radar_full_text_is_the_abstract(monkeypatch):
+    install_router(
+        monkeypatch,
+        [
+            (
+                "huggingface.co",
+                FakeResponse(
+                    json_data=[
+                        {
+                            "paper": {
+                                "id": "1",
+                                "title": "Paper One",
+                                "summary": "Abstract sentence one. " * 30,
+                                "upvotes": 3,
+                                "authors": [{"name": "A"}],
+                                "publishedAt": "2025-12-08T00:00:00+00:00",
+                            }
+                        },
+                        {
+                            "paper": {"id": "2", "title": "Paper Two", "summary": None}
+                        },
+                    ]
+                ),
+            )
+        ],
+    )
+    items = knowledge.fetch_research_radar()["items"]
+    assert len(items[0]["full_text"]) > config.SUMMARY_MAX_LEN
+    assert items[0]["full_text"].startswith("Abstract sentence one.")
+    # truncate() appends an ellipsis, so the cap is SUMMARY_MAX_LEN + 1.
+    assert len(items[0]["summary"]) <= config.SUMMARY_MAX_LEN + 1
+    assert "full_text" not in items[1]
+

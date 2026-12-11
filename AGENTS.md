@@ -144,6 +144,38 @@ The frontend consumes `./data/dayfold.json` (use `import.meta.env.BASE_URL + 'da
       "stale": false,
       "items": []
     },
+    "long_read": {
+      "lang": "en",
+      "source": "The Pragmatic Engineer",
+      "stale": false,
+      "items": [
+        {
+          "title": "string",
+          "url": "string",
+          "summary": "string (capped teaser)",
+          "image": "string | null",
+          "full_text": "string (plain-text paragraphs from the feed's content:encoded; blank-line separated; may be absent — paywalled/teaser-only posts stay summary-only)",
+          "published_at": "string | null"
+        }
+      ]
+    },
+    "research_radar": {
+      "lang": "en",
+      "source": "Hugging Face Daily Papers",
+      "stale": false,
+      "items": [
+        {
+          "title": "string",
+          "url": "string (canonical paper page)",
+          "summary": "string (capped teaser)",
+          "image": "string | null",
+          "full_text": "string (the uncapped abstract — an abstract, never the full paper)",
+          "published_at": "string | null",
+          "authors": ["string"],
+          "upvotes": 0
+        }
+      ]
+    },
     "hafez": {
       "lang": "fa",
       "source": "Ganjoor",

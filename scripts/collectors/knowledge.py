@@ -51,20 +51,24 @@ def fetch_research_radar() -> dict:
             if isinstance(author, dict) and author.get("name")
         ]
 
-        items.append(
-            {
-                "title": title,
-                "url": f"https://huggingface.co/papers/{paper_id}",
-                "summary": clean_html(
-                    summary,
-                    max_len=config.SUMMARY_MAX_LEN,
-                ),
-                "image": paper.get("thumbnailUrl"),
-                "published_at": (paper.get("publishedAt") or record.get("publishedAt")),
-                "authors": author_names,
-                "upvotes": paper.get("upvotes", 0),
-            }
-        )
+        item = {
+            "title": title,
+            "url": f"https://huggingface.co/papers/{paper_id}",
+            "summary": clean_html(
+                summary,
+                max_len=config.SUMMARY_MAX_LEN,
+            ),
+            "image": paper.get("thumbnailUrl"),
+            "published_at": (paper.get("publishedAt") or record.get("publishedAt")),
+            "authors": author_names,
+            "upvotes": paper.get("upvotes", 0),
+        }
+        # The API's summary IS the paper abstract: kept uncapped for the reader
+        # (which labels it as an abstract, never as the full paper).
+        full = clean_html(summary, max_len=config.READER_MAX_LEN)
+        if full:
+            item["full_text"] = full
+        items.append(item)
 
     if not items:
         raise ValueError("No research papers received")
